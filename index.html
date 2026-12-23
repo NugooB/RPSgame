@@ -3,137 +3,195 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RPS Clash Online</title>
-  <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
+  <title>Lets Go — Rock Paper Scissors Online</title>
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
   <style>
     :root {
-      --bg: #0f172a;
-      --card: #1e293b;
+      --bg: #0b1120;
+      --card: #172033;
+      --panel: #0f172a;
       --accent: #38bdf8;
       --accent2: #a855f7;
       --green: #22c55e;
       --red: #ef4444;
-      --yellow: #eab308;
+      --yellow: #facc15;
       --text: #f8fafc;
       --muted: #94a3b8;
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body {
-      margin: 0; min-height: 100vh; background: radial-gradient(circle at top, #1e293b, #0f172a);
-      color: var(--text); display: flex; align-items: center; justify-content: center; padding: 16px;
+      margin: 0; min-height: 100vh;
+      background: radial-gradient(circle at top, #1e293b, var(--bg));
+      color: var(--text); display: flex; align-items: center; justify-content: center; padding: 14px;
     }
     .app {
-      width: 100%; max-width: 520px; background: var(--card); border: 1px solid #334155;
-      border-radius: 20px; padding: 24px; box-shadow: 0 20px 50px rgba(0,0,0,0.45);
-      text-align: center;
+      width: 100%; max-width: 480px; background: var(--card); border: 1px solid #334155;
+      border-radius: 22px; padding: 22px; box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+      text-align: center; position: relative;
     }
-    h1 { margin: 0 0 6px; font-size: 1.8rem; background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-    .sub { color: var(--muted); font-size: 0.9rem; margin-bottom: 20px; }
+    h1 {
+      margin: 0 0 4px; font-size: 2rem; font-weight: 900; letter-spacing: 0.5px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .sub { color: var(--muted); font-size: 0.88rem; margin-bottom: 16px; }
     .hidden { display: none !important; }
-    input, select, button {
-      font-size: 1rem; border-radius: 12px; border: 1px solid #475569; outline: none;
+
+    input, button { font-size: 1rem; border-radius: 12px; outline: none; }
+    input {
+      width: 100%; padding: 12px 14px; background: var(--panel); color: var(--text);
+      border: 1px solid #475569; margin-bottom: 12px;
     }
-    input, select {
-      width: 100%; padding: 12px; background: #0f172a; color: var(--text); margin-bottom: 12px;
-    }
+    input:focus { border-color: var(--accent); }
+
     button {
-      width: 100%; padding: 12px 16px; font-weight: 700; cursor: pointer; border: none;
-      transition: transform 0.1s, opacity 0.15s; margin-bottom: 10px;
+      width: 100%; padding: 13px 16px; font-weight: 700; cursor: pointer; border: none;
+      transition: transform 0.1s, opacity 0.15s, background 0.15s; margin-bottom: 10px;
     }
     button:active { transform: scale(0.97); }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
+
     .btn-primary { background: linear-gradient(90deg, #0ea5e9, #6366f1); color: #fff; }
     .btn-secondary { background: #334155; color: #fff; }
     .btn-green { background: var(--green); color: #052e16; }
-    .row { display: flex; gap: 10px; }
+
+    .label {
+      text-align: left; font-size: 0.78rem; font-weight: 700; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.8px; margin: 4px 0 8px;
+    }
+    .mode-pills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+    .pill {
+      background: var(--panel); color: var(--muted); border: 2px solid #334155;
+      padding: 10px 6px; border-radius: 12px; font-size: 0.88rem; margin: 0;
+    }
+    .pill strong { display: block; font-size: 1rem; color: var(--text); margin-bottom: 2px; }
+    .pill.active { border-color: var(--accent); background: #162a45; color: var(--accent); }
+
+    .row { display: flex; gap: 8px; }
     .row > * { flex: 1; }
+
     .status {
-      padding: 10px; border-radius: 10px; background: #0f172a; border: 1px solid #334155;
-      color: var(--yellow); font-size: 0.9rem; margin: 12px 0;
+      padding: 10px 12px; border-radius: 12px; background: var(--panel);
+      border: 1px solid #334155; color: var(--yellow); font-size: 0.88rem; margin: 10px 0;
     }
     .room-box {
-      background: #0f172a; border: 1px dashed var(--accent); border-radius: 14px;
-      padding: 14px; margin: 12px 0;
+      background: var(--panel); border: 1.5px dashed var(--accent); border-radius: 16px;
+      padding: 16px; margin: 12px 0;
     }
-    .room-code { font-size: 2rem; font-weight: 900; letter-spacing: 6px; color: var(--accent); margin: 4px 0 10px; }
+    .room-code {
+      font-size: 2.2rem; font-weight: 900; letter-spacing: 7px; color: var(--accent);
+      margin: 6px 0 12px; user-select: all;
+    }
     .scoreboard {
       display: flex; justify-content: space-between; align-items: center;
-      background: #0f172a; padding: 12px 16px; border-radius: 14px; margin-bottom: 16px;
+      background: var(--panel); padding: 12px 16px; border-radius: 14px; margin-bottom: 12px;
     }
-    .score-num { font-size: 1.8rem; font-weight: 900; }
+    .score-num { font-size: 1.85rem; font-weight: 900; }
     .arena {
       display: flex; justify-content: space-around; align-items: center;
-      min-height: 120px; background: #0f172a; border-radius: 16px; margin: 14px 0; padding: 16px;
+      min-height: 124px; background: var(--panel); border-radius: 16px; margin: 12px 0; padding: 16px;
     }
-    .hand { font-size: 3.4rem; transition: transform 0.2s; }
-    .shake { animation: shake 0.45s ease-in-out infinite; }
+    .hand { font-size: 3.5rem; transition: transform 0.2s; }
+    .shake { animation: shake 0.4s ease-in-out infinite; }
     @keyframes shake {
       0%, 100% { transform: translateY(0); }
       50% { transform: translateY(-14px); }
     }
-    .choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+    .choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
     .choice-btn {
-      background: #334155; color: #fff; font-size: 2rem; padding: 16px 8px;
+      background: #334155; color: #fff; font-size: 2.1rem; padding: 14px 6px;
       border-radius: 14px; border: 2px solid transparent; margin: 0;
     }
     .choice-btn span { display: block; font-size: 0.8rem; margin-top: 4px; color: #cbd5e1; }
     .choice-btn.selected { border-color: var(--accent); background: #1e3a5f; }
+
     .taunts { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
-    .taunts button { width: auto; padding: 6px 12px; font-size: 1.2rem; background: #0f172a; border: 1px solid #334155; margin: 0; }
-    .result-banner { font-size: 1.25rem; font-weight: 800; margin: 8px 0; min-height: 30px; }
+    .taunts button {
+      width: auto; padding: 6px 12px; font-size: 1.2rem;
+      background: var(--panel); border: 1px solid #334155; margin: 0;
+    }
+    .result-banner { font-size: 1.15rem; font-weight: 800; margin: 6px 0; min-height: 28px; }
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: #0ea5e9; color: #fff; padding: 10px 18px; border-radius: 999px;
+      font-weight: 700; font-size: 0.9rem; box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+      z-index: 50;
+    }
   </style>
 </head>
 <body>
   <div class="app">
-    <h1>⚔️ RPS Clash Online</h1>
-    <div class="sub">Play Rock, Paper, Scissors live with friends — no Firebase needed!</div>
+    <h1>🚀 Lets Go</h1>
+    <div class="sub">Fast Rock · Paper · Scissors Online</div>
 
-    <!-- LOBBY -->
+    <!-- LOBBY VIEW -->
     <div id="lobbyView">
-      <input id="playerName" type="text" maxlength="16" placeholder="Your nickname (e.g. Player 1)" />
-      <select id="bestOf">
-        <option value="3">Best of 3 (First to 2)</option>
-        <option value="5">Best of 5 (First to 3)</option>
-        <option value="999">Endless Mode</option>
-      </select>
+      <input id="playerName" type="text" maxlength="15" placeholder="Your name (e.g. Nugo)" />
 
-      <button class="btn-primary" onclick="createRoom()">🌐 Create Online Room</button>
+      <div class="label">1. Choose Match Mode</div>
+      <div class="mode-pills">
+        <button type="button" class="pill" id="mode-1" onclick="selectMode(1)">
+          <strong>⚡ 1 Win</strong>Quick
+        </button>
+        <button type="button" class="pill active" id="mode-3" onclick="selectMode(3)">
+          <strong>🏆 3 Wins</strong>Classic
+        </button>
+        <button type="button" class="pill" id="mode-999" onclick="selectMode(999)">
+          <strong>♾️ Endless</strong>No Limit
+        </button>
+      </div>
 
-      <div class="row" style="margin-top:4px;">
-        <input id="joinCodeInput" type="text" maxlength="5" placeholder="Enter 5-letter code" style="margin-bottom:0; text-transform:uppercase; text-align:center; letter-spacing:2px;" />
-        <button class="btn-green" onclick="joinRoom()" style="margin-bottom:0;">Join Room</button>
+      <div class="label">2. Play Online With Friend</div>
+      <button class="btn-primary" onclick="createRoom()">🌐 Create Room & Share Link</button>
+
+      <div class="row" style="margin-top:2px;">
+        <input id="joinCodeInput" type="text" maxlength="5" placeholder="5-letter code"
+          style="margin-bottom:0; text-transform:uppercase; text-align:center; letter-spacing:3px; font-weight:800;" />
+        <button class="btn-green" onclick="joinRoomFromInput()" style="margin-bottom:0;">🔑 Join</button>
       </div>
 
       <div id="lobbyStatus" class="status hidden"></div>
 
-      <hr style="border-color:#334155; margin:18px 0;" />
-      <button class="btn-secondary" onclick="startSoloAI()">🤖 Play Solo vs. AI</button>
+      <div class="label" style="margin-top:16px;">Or Play Offline</div>
+      <div class="row">
+        <button class="btn-secondary" style="margin-bottom:0;" onclick="startBotMode()">🤖 Vs Bot</button>
+        <button class="btn-secondary" style="margin-bottom:0;" onclick="startLocal2P()">📱 2P Same Screen</button>
+      </div>
     </div>
 
-    <!-- WAITING ROOM (HOST) -->
+    <!-- WAITING / CONNECTING ROOM -->
     <div id="waitingView" class="hidden">
       <div class="room-box">
-        <div style="color:var(--muted); font-size:0.85rem;">SEND THIS CODE OR LINK TO YOUR FRIEND</div>
+        <div style="color:var(--muted); font-size:0.8rem; font-weight:700;">ROOM CODE</div>
         <div id="displayRoomCode" class="room-code">-----</div>
         <div class="row">
-          <button class="btn-secondary" onclick="copyCode()">📋 Copy Code</button>
-          <button class="btn-primary" onclick="copyLink()">🔗 Copy Invite Link</button>
+          <button class="btn-primary" style="margin-bottom:0;" onclick="shareInviteLink()">📤 Share Link</button>
+          <button class="btn-secondary" style="margin-bottom:0;" onclick="copyRoomCode()">📋 Copy Code</button>
         </div>
       </div>
-      <div class="status">⏳ Waiting for your friend to join...</div>
-      <button class="btn-secondary" onclick="backToLobby()">← Cancel</button>
+      <div id="waitingStatus" class="status">⏳ Connecting to live server...</div>
+      <div style="font-size:0.8rem; color:var(--muted); margin-bottom:12px;">
+        Send the link or code to your friend — match starts automatically when both of you open it!
+      </div>
+      <div class="row">
+        <button class="btn-secondary" onclick="switchServer()">🔄 Switch Server</button>
+        <button class="btn-secondary" onclick="leaveToLobby()">← Cancel</button>
+      </div>
     </div>
 
     <!-- GAME ARENA -->
     <div id="gameView" class="hidden">
       <div class="scoreboard">
         <div>
-          <div id="p1Label" style="font-size:0.85rem; color:var(--accent);">You</div>
+          <div id="p1Label" style="font-size:0.85rem; color:var(--accent); font-weight:700;">You</div>
           <div id="p1Score" class="score-num">0</div>
         </div>
-        <div id="roundBadge" style="font-size:0.8rem; color:var(--muted);">Round 1</div>
         <div>
-          <div id="p2Label" style="font-size:0.85rem; color:var(--accent2);">Opponent</div>
+          <div id="modeTag" style="font-size:0.75rem; color:var(--yellow); font-weight:700;">First to 3</div>
+          <div id="roundBadge" style="font-size:0.8rem; color:var(--muted);">Round 1</div>
+        </div>
+        <div>
+          <div id="p2Label" style="font-size:0.85rem; color:var(--accent2); font-weight:700;">Friend</div>
           <div id="p2Score" class="score-num">0</div>
         </div>
       </div>
@@ -143,12 +201,12 @@
       <div class="arena">
         <div>
           <div id="myHand" class="hand">✊</div>
-          <div id="myHandStatus" style="font-size:0.75rem; color:var(--muted);">Waiting</div>
+          <div id="myHandStatus" style="font-size:0.76rem; color:var(--muted);">Ready</div>
         </div>
         <div style="font-weight:900; color:var(--muted);">VS</div>
         <div>
           <div id="oppHand" class="hand">✊</div>
-          <div id="oppHandStatus" style="font-size:0.75rem; color:var(--muted);">Waiting</div>
+          <div id="oppHandStatus" style="font-size:0.76rem; color:var(--muted);">Ready</div>
         </div>
       </div>
 
@@ -159,47 +217,82 @@
       </div>
 
       <div id="tauntBar" class="taunts">
+        <button onclick="sendTaunt('🚀')">🚀</button>
         <button onclick="sendTaunt('😎')">😎</button>
         <button onclick="sendTaunt('😂')">😂</button>
         <button onclick="sendTaunt('🔥')">🔥</button>
-        <button onclick="sendTaunt('👀')">👀</button>
         <button onclick="sendTaunt('😱')">😱</button>
       </div>
 
       <button id="rematchBtn" class="btn-primary hidden" style="margin-top:14px;" onclick="requestRematch()">🔄 Play Again</button>
-      <button class="btn-secondary" style="margin-top:10px;" onclick="backToLobby()">← Leave Match</button>
+      <button class="btn-secondary" style="margin-top:8px; margin-bottom:0;" onclick="leaveToLobby()">← Leave Match</button>
     </div>
   </div>
 
+  <div id="toast" class="toast hidden"></div>
+
   <script>
-    const PREFIX = 'rpsclash-nugo-';
+    // Public Secure WebSocket MQTT brokers (automatic failover if one is blocked)
+    const BROKERS = [
+      'wss://broker.emqx.io:8084/mqtt',
+      'wss://broker.hivemq.com:8884/mqtt',
+      'wss://test.mosquitto.org:8081'
+    ];
+    const TOPIC_PREFIX = 'letsgo_rps_online_v2/room/';
     const EMOJI = { rock: '✊', paper: '✋', scissors: '✌️' };
     const BEATS = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
 
-    let mode = 'online'; // 'online' | 'ai'
-    let peer = null;
-    let conn = null;
-    let isHost = false;
-    let roomCode = '';
-    let myName = 'Player 1';
-    let oppName = 'Opponent';
-    let targetWins = 2;
-    let p1Score = 0, p2Score = 0, round = 1;
-    let myMove = null, oppMove = null, matchOver = false;
-
     const $ = id => document.getElementById(id);
+    const myId = Math.random().toString(36).slice(2, 10);
 
-    // Auto-fill room code from ?room=XXXXX invite link
-    const urlParams = new URLSearchParams(window.location.search);
-    if (urlParams.get('room')) {
-      $('joinCodeInput').value = urlParams.get('room').toUpperCase().slice(0, 5);
+    let brokerIdx = 0;
+    let client = null;
+    let connectTimer = null;
+    let helloInterval = null;
+    let moveRetryInterval = null;
+
+    let mode = 'online'; // 'online' | 'bot' | 'local2p'
+    let selectedWins = 3;
+    let targetWins = 3;
+    let myPriority = 1;
+    let roomCode = '';
+    let roomTopic = '';
+    let phase = 'lobby'; // 'lobby' | 'waiting' | 'playing'
+
+    let myName = 'Player 1';
+    let oppId = null;
+    let oppName = 'Friend';
+    let p1Score = 0, p2Score = 0, round = 1;
+    let myMove = null, oppMove = null;
+    let localTurn = 1; // for 2P same screen
+    let revealing = false, matchOver = false;
+
+    // Restore saved nickname
+    const savedName = localStorage.getItem('letsgo_name');
+    if (savedName) $('playerName').value = savedName;
+    $('playerName').addEventListener('input', e => {
+      localStorage.setItem('letsgo_name', e.target.value.trim());
+    });
+
+    function toast(msg) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.add('hidden'), 2400);
     }
 
-    function showStatus(msg, isError = false) {
-      const el = $('lobbyStatus');
-      el.textContent = msg;
-      el.style.color = isError ? 'var(--red)' : 'var(--yellow)';
-      el.classList.remove('hidden');
+    function selectMode(wins) {
+      selectedWins = wins;
+      [1, 3, 999].forEach(w => {
+        $('mode-' + w).classList.toggle('active', w === wins);
+      });
+    }
+
+    function formatModeLabel(wins) {
+      if (wins === 1) return '⚡ 1 Win Duel';
+      if (wins >= 999) return '♾️ Endless';
+      return '🏆 First to ' + wins;
     }
 
     function showView(viewId) {
@@ -212,23 +305,273 @@
       return Array.from({ length: 5 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
     }
 
-    function getTargetWins() {
-      const bo = parseInt($('bestOf').value, 10);
-      return bo === 999 ? 999 : Math.ceil(bo / 2);
+    function getCleanName(fallback) {
+      const val = $('playerName').value.trim();
+      if (val) localStorage.setItem('letsgo_name', val);
+      return val || fallback;
     }
 
+    // ---- ONLINE ROOMS (MQTT OVER WSS) ----
+    function createRoom() {
+      mode = 'online';
+      myPriority = 2; // Creator sets the match mode
+      targetWins = selectedWins;
+      myName = getCleanName('Player 1');
+      roomCode = randomCode();
+      openWaitingRoom();
+    }
+
+    function joinRoomFromInput() {
+      const code = $('joinCodeInput').value.trim().toUpperCase();
+      if (code.length < 4) {
+        $('lobbyStatus').textContent = '⚠️ Enter the 5-letter room code from your friend.';
+        $('lobbyStatus').classList.remove('hidden');
+        return;
+      }
+      joinRoomByCode(code);
+    }
+
+    function joinRoomByCode(code) {
+      mode = 'online';
+      myPriority = 1;
+      targetWins = selectedWins;
+      myName = getCleanName('Challenger');
+      roomCode = code.toUpperCase().slice(0, 5);
+      openWaitingRoom();
+    }
+
+    function openWaitingRoom() {
+      if (typeof mqtt === 'undefined') {
+        $('lobbyStatus').textContent = '⚠️ Network library blocked. Disable ad-blocker or refresh.';
+        $('lobbyStatus').classList.remove('hidden');
+        return;
+      }
+      oppId = null;
+      phase = 'waiting';
+      roomTopic = TOPIC_PREFIX + roomCode;
+      $('displayRoomCode').textContent = roomCode;
+      showView('waitingView');
+      connectBroker();
+    }
+
+    function connectBroker() {
+      cleanupNetwork(false);
+      const url = BROKERS[brokerIdx];
+      $('waitingStatus').style.color = 'var(--yellow)';
+      $('waitingStatus').textContent = `⏳ Connecting to live server (${brokerIdx + 1}/${BROKERS.length})...`;
+
+      client = mqtt.connect(url, {
+        clientId: 'letsgo_' + myId + '_' + Math.random().toString(16).slice(2, 6),
+        clean: true,
+        connectTimeout: 6000,
+        reconnectPeriod: 2000,
+        keepalive: 25,
+        will: {
+          topic: roomTopic,
+          payload: JSON.stringify({ type: 'leave', sender: myId }),
+          qos: 0,
+          retain: false
+        }
+      });
+
+      // Automatic failover if current broker port is blocked
+      connectTimer = setTimeout(() => {
+        if (!client || !client.connected) {
+          switchServer();
+        }
+      }, 6500);
+
+      client.on('connect', () => {
+        clearTimeout(connectTimer);
+        client.subscribe(roomTopic, { qos: 1 }, err => {
+          if (err) return;
+          if (phase === 'waiting') {
+            $('waitingStatus').style.color = 'var(--green)';
+            $('waitingStatus').textContent = '🟢 Room ready! Waiting for friend to open link or code...';
+            sendHello();
+            clearInterval(helloInterval);
+            helloInterval = setInterval(() => {
+              if (phase === 'waiting') sendHello();
+            }, 1500);
+          }
+        });
+      });
+
+      client.on('message', (topic, payload) => {
+        if (topic !== roomTopic) return;
+        let data;
+        try { data = JSON.parse(payload.toString()); } catch { return; }
+        if (!data || data.sender === myId) return;
+        handleNetworkMessage(data);
+      });
+    }
+
+    function switchServer() {
+      brokerIdx = (brokerIdx + 1) % BROKERS.length;
+      toast('Switching to backup server ' + (brokerIdx + 1) + '...');
+      connectBroker();
+    }
+
+    function publishMsg(obj) {
+      if (client && client.connected && roomTopic) {
+        client.publish(roomTopic, JSON.stringify({ ...obj, sender: myId }), { qos: 1 });
+      }
+    }
+
+    function sendHello() {
+      publishMsg({
+        type: 'hello',
+        name: myName,
+        wins: targetWins,
+        priority: myPriority
+      });
+    }
+
+    function handleNetworkMessage(data) {
+      if (data.type === 'hello') {
+        if (!oppId || oppId === data.sender) {
+          oppId = data.sender;
+          oppName = data.name || 'Friend';
+          if (data.priority > myPriority) targetWins = data.wins || 3;
+          publishMsg({
+            type: 'hello_ack',
+            to: oppId,
+            name: myName,
+            wins: targetWins,
+            priority: myPriority
+          });
+          if (phase === 'waiting') startOnlineArena();
+        }
+      } else if (data.type === 'hello_ack') {
+        if (data.to === myId && (!oppId || oppId === data.sender)) {
+          oppId = data.sender;
+          oppName = data.name || 'Friend';
+          if (data.priority > myPriority) targetWins = data.wins || 3;
+          if (phase === 'waiting') {
+            publishMsg({
+              type: 'hello_ack',
+              to: oppId,
+              name: myName,
+              wins: targetWins,
+              priority: myPriority
+            });
+            startOnlineArena();
+          }
+        }
+      } else if (data.sender !== oppId) {
+        return;
+      } else if (data.type === 'pick') {
+        if (data.round === round && !oppMove && !revealing) {
+          oppMove = data.move;
+          if (!myMove) {
+            $('oppHandStatus').textContent = 'Locked in! 🔒';
+          } else {
+            checkRoundReveal();
+          }
+        }
+      } else if (data.type === 'taunt') {
+        toast(oppName + ': ' + data.emoji);
+      } else if (data.type === 'rematch') {
+        resetMatchState();
+        toast(oppName + ' started a rematch!');
+      } else if (data.type === 'leave') {
+        $('resultBanner').textContent = '⚠️ ' + oppName + ' left the room.';
+        $('resultBanner').style.color = 'var(--red)';
+        enableChoices(false);
+      }
+    }
+
+    // Re-announce immediately when returning from WhatsApp/Telegram on mobile
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        if (phase === 'waiting') sendHello();
+        if (phase === 'playing' && mode === 'online' && myMove && !oppMove) {
+          publishMsg({ type: 'pick', round, move: myMove });
+        }
+      }
+    });
+
+    function startOnlineArena() {
+      phase = 'playing';
+      clearInterval(helloInterval);
+      $('p1Label').textContent = myName;
+      $('p2Label').textContent = oppName;
+      $('tauntBar').classList.remove('hidden');
+      resetMatchState();
+      showView('gameView');
+      toast('🚀 Connected with ' + oppName + '!');
+    }
+
+    // ---- SHARE & COPY ----
+    function getInviteUrl() {
+      return window.location.origin + window.location.pathname + '?room=' + roomCode;
+    }
+
+    async function shareInviteLink() {
+      const link = getInviteUrl();
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: 'Lets Go — Play Rock Paper Scissors!',
+            text: `Join my Lets Go room (${roomCode}):`,
+            url: link
+          });
+          return;
+        } catch (_) {}
+      }
+      await navigator.clipboard.writeText(link);
+      toast('✅ Invite link copied! Send it to your friend.');
+    }
+
+    async function copyRoomCode() {
+      await navigator.clipboard.writeText(roomCode);
+      toast('✅ Room code copied: ' + roomCode);
+    }
+
+    // ---- OFFLINE MODES (BOT & 2P SAME SCREEN) ----
+    function startBotMode() {
+      mode = 'bot';
+      phase = 'playing';
+      targetWins = selectedWins;
+      myName = getCleanName('You');
+      oppName = 'RoboBot 🤖';
+      $('p1Label').textContent = myName;
+      $('p2Label').textContent = oppName;
+      $('tauntBar').classList.add('hidden');
+      resetMatchState();
+      showView('gameView');
+    }
+
+    function startLocal2P() {
+      mode = 'local2p';
+      phase = 'playing';
+      targetWins = selectedWins;
+      myName = getCleanName('Player 1');
+      oppName = 'Player 2';
+      $('p1Label').textContent = myName;
+      $('p2Label').textContent = oppName;
+      $('tauntBar').classList.add('hidden');
+      resetMatchState();
+      $('resultBanner').textContent = myName + ': Tap your secret move!';
+      showView('gameView');
+    }
+
+    // ---- GAMEPLAY LOOP ----
     function resetMatchState() {
       p1Score = 0; p2Score = 0; round = 1;
-      myMove = null; oppMove = null; matchOver = false;
+      myMove = null; oppMove = null; localTurn = 1;
+      revealing = false; matchOver = false;
+      clearInterval(moveRetryInterval);
       $('p1Score').textContent = '0';
       $('p2Score').textContent = '0';
+      $('modeTag').textContent = formatModeLabel(targetWins);
       $('roundBadge').textContent = 'Round 1';
-      $('resultBanner').textContent = 'Pick your move!';
+      $('resultBanner').textContent = mode === 'local2p' ? (myName + ': Tap your secret move!') : 'Pick your move!';
       $('resultBanner').style.color = 'var(--text)';
       $('myHand').textContent = '✊';
       $('oppHand').textContent = '✊';
-      $('myHandStatus').textContent = 'Waiting';
-      $('oppHandStatus').textContent = 'Waiting';
+      $('myHandStatus').textContent = 'Ready';
+      $('oppHandStatus').textContent = 'Ready';
       $('rematchBtn').classList.add('hidden');
       enableChoices(true);
     }
@@ -241,141 +584,62 @@
       });
     }
 
-    // ---- ONLINE (PEERJS WEBRTC) ----
-    function createRoom() {
-      mode = 'online';
-      isHost = true;
-      myName = $('playerName').value.trim() || 'Host';
-      targetWins = getTargetWins();
-      roomCode = randomCode();
-
-      showStatus('Connecting to peer network...');
-      if (peer) peer.destroy();
-      peer = new Peer(PREFIX + roomCode);
-
-      peer.on('open', () => {
-        $('displayRoomCode').textContent = roomCode;
-        showView('waitingView');
-      });
-
-      peer.on('connection', c => {
-        if (conn) { c.close(); return; }
-        conn = c;
-        setupConnection();
-      });
-
-      peer.on('error', err => {
-        showStatus('Connection error: ' + err.type, true);
-        showView('lobbyView');
-      });
-    }
-
-    function joinRoom() {
-      const code = $('joinCodeInput').value.trim().toUpperCase();
-      if (code.length < 4) { showStatus('Please enter the 5-letter room code.', true); return; }
-      mode = 'online';
-      isHost = false;
-      roomCode = code;
-      myName = $('playerName').value.trim() || 'Friend';
-
-      showStatus('Joining room ' + roomCode + '...');
-      if (peer) peer.destroy();
-      peer = new Peer();
-
-      peer.on('open', () => {
-        conn = peer.connect(PREFIX + roomCode, { reliable: true });
-        setupConnection();
-      });
-
-      peer.on('error', err => {
-        showStatus('Could not find room ' + roomCode + '. Check the code!', true);
-      });
-    }
-
-    function setupConnection() {
-      conn.on('open', () => {
-        conn.send({ type: 'hello', name: myName, targetWins: isHost ? targetWins : null });
-      });
-
-      conn.on('data', data => {
-        if (data.type === 'hello') {
-          oppName = data.name || 'Opponent';
-          if (data.targetWins) targetWins = data.targetWins;
-          $('p1Label').textContent = myName;
-          $('p2Label').textContent = oppName;
-          $('tauntBar').classList.remove('hidden');
-          resetMatchState();
-          showView('gameView');
-        } else if (data.type === 'ready') {
-          $('oppHandStatus').textContent = 'Locked in! 🔒';
-        } else if (data.type === 'move') {
-          oppMove = data.move;
-          checkRoundReveal();
-        } else if (data.type === 'taunt') {
-          $('resultBanner').textContent = oppName + ': ' + data.emoji;
-        } else if (data.type === 'rematch') {
-          resetMatchState();
-        }
-      });
-
-      conn.on('close', () => {
-        $('resultBanner').textContent = 'Opponent disconnected.';
-        $('resultBanner').style.color = 'var(--red)';
-        enableChoices(false);
-      });
-    }
-
-    function copyCode() {
-      navigator.clipboard.writeText(roomCode);
-      alert('Room code copied: ' + roomCode);
-    }
-
-    function copyLink() {
-      const link = window.location.origin + window.location.pathname + '?room=' + roomCode;
-      navigator.clipboard.writeText(link);
-      alert('Invite link copied! Send it to your friend:\n' + link);
-    }
-
-    // ---- SOLO AI ----
-    function startSoloAI() {
-      mode = 'ai';
-      myName = $('playerName').value.trim() || 'You';
-      oppName = 'CyberBot AI';
-      targetWins = getTargetWins();
-      $('p1Label').textContent = myName;
-      $('p2Label').textContent = oppName;
-      $('tauntBar').classList.add('hidden');
-      resetMatchState();
-      showView('gameView');
-    }
-
-    // ---- GAMEPLAY ----
     function pickMove(move) {
-      if (matchOver || myMove) return;
+      if (matchOver || revealing) return;
+
+      // 2-Player Same Screen Pass & Play
+      if (mode === 'local2p') {
+        if (localTurn === 1) {
+          myMove = move;
+          localTurn = 2;
+          $('myHandStatus').textContent = 'Locked in! 🔒';
+          $('resultBanner').textContent = oppName + ': Your turn! Tap a move!';
+          $('resultBanner').style.color = 'var(--accent2)';
+        } else {
+          oppMove = move;
+          $('oppHandStatus').textContent = 'Locked in! 🔒';
+          enableChoices(false);
+          checkRoundReveal();
+        }
+        return;
+      }
+
+      if (myMove) return;
       myMove = move;
       enableChoices(false);
       $('btn-' + move).classList.add('selected');
       $('myHandStatus').textContent = 'Locked in! 🔒';
-      $('resultBanner').textContent = 'Waiting for ' + oppName + '...';
 
-      if (mode === 'ai') {
+      if (mode === 'bot') {
         const moves = ['rock', 'paper', 'scissors'];
         oppMove = moves[Math.floor(Math.random() * 3)];
         $('oppHandStatus').textContent = 'Locked in! 🔒';
         checkRoundReveal();
-      } else if (conn && conn.open) {
-        conn.send({ type: 'ready' });
-        conn.send({ type: 'move', move });
+      } else if (mode === 'online') {
+        if (!oppMove) $('resultBanner').textContent = 'Waiting for ' + oppName + '...';
+        publishMsg({ type: 'pick', round, move });
+        clearInterval(moveRetryInterval);
+        moveRetryInterval = setInterval(() => {
+          if (myMove && !oppMove && !revealing) {
+            publishMsg({ type: 'pick', round, move: myMove });
+          } else {
+            clearInterval(moveRetryInterval);
+          }
+        }, 2200);
         checkRoundReveal();
       }
     }
 
     function checkRoundReveal() {
-      if (!myMove || !oppMove) return;
+      if (!myMove || !oppMove || revealing) return;
+      revealing = true;
+      clearInterval(moveRetryInterval);
+
       $('myHand').classList.add('shake');
       $('oppHand').classList.add('shake');
       $('myHand').textContent = '✊';
       $('oppHand').textContent = '✊';
+      $('resultBanner').style.color = 'var(--text)';
       $('resultBanner').textContent = 'ROCK... PAPER... SCISSORS!';
 
       setTimeout(() => {
@@ -387,59 +651,93 @@
         $('oppHandStatus').textContent = oppMove.toUpperCase();
 
         if (myMove === oppMove) {
-          $('resultBanner').textContent = "It's a Draw! Go again!";
+          $('resultBanner').textContent = "🤝 Draw! Go again!";
           $('resultBanner').style.color = 'var(--yellow)';
         } else if (BEATS[myMove] === oppMove) {
           p1Score++;
           $('p1Score').textContent = p1Score;
-          $('resultBanner').textContent = '🎉 You won Round ' + round + '!';
+          $('resultBanner').textContent = '🎉 ' + myName + ' wins Round ' + round + '!';
           $('resultBanner').style.color = 'var(--green)';
         } else {
           p2Score++;
           $('p2Score').textContent = p2Score;
-          $('resultBanner').textContent = oppName + ' won Round ' + round + '!';
-          $('resultBanner').style.color = 'var(--red)';
+          $('resultBanner').textContent = '🔥 ' + oppName + ' wins Round ' + round + '!';
+          $('resultBanner').style.color = mode === 'local2p' ? 'var(--accent2)' : 'var(--red)';
         }
 
         if (p1Score >= targetWins || p2Score >= targetWins) {
           matchOver = true;
-          const youWon = p1Score >= targetWins;
-          $('resultBanner').textContent = youWon ? '🏆 YOU WON THE MATCH!' : '💀 ' + oppName + ' won the match!';
+          revealing = false;
+          const p1Won = p1Score >= targetWins;
+          $('resultBanner').textContent = p1Won
+            ? ('🏆 ' + myName + ' WINS THE MATCH!')
+            : ('🏆 ' + oppName + ' WINS THE MATCH!');
           $('rematchBtn').classList.remove('hidden');
         } else {
           setTimeout(() => {
             round++;
             myMove = null;
             oppMove = null;
+            localTurn = 1;
+            revealing = false;
             $('roundBadge').textContent = 'Round ' + round;
-            $('myHandStatus').textContent = 'Waiting';
-            $('oppHandStatus').textContent = 'Waiting';
+            $('myHandStatus').textContent = 'Ready';
+            $('oppHandStatus').textContent = 'Ready';
+            if (mode === 'local2p') {
+              $('resultBanner').style.color = 'var(--text)';
+              $('resultBanner').textContent = myName + ': Tap your secret move!';
+            }
             enableChoices(true);
           }, 1400);
         }
-      }, 900);
+      }, 850);
     }
 
     function sendTaunt(emoji) {
-      if (conn && conn.open) {
-        conn.send({ type: 'taunt', emoji });
-        $('resultBanner').textContent = 'You: ' + emoji;
+      if (mode === 'online') {
+        publishMsg({ type: 'taunt', emoji });
+        toast('You sent ' + emoji);
       }
     }
 
     function requestRematch() {
       resetMatchState();
-      if (mode === 'online' && conn && conn.open) {
-        conn.send({ type: 'rematch' });
+      if (mode === 'online') publishMsg({ type: 'rematch' });
+    }
+
+    function cleanupNetwork(sendLeave = true) {
+      clearTimeout(connectTimer);
+      clearInterval(helloInterval);
+      clearInterval(moveRetryInterval);
+      if (client) {
+        if (sendLeave && client.connected && roomTopic) {
+          client.publish(roomTopic, JSON.stringify({ type: 'leave', sender: myId }));
+        }
+        try { client.end(true); } catch (_) {}
+        client = null;
       }
     }
 
-    function backToLobby() {
-      if (conn) { conn.close(); conn = null; }
-      if (peer) { peer.destroy(); peer = null; }
+    function leaveToLobby() {
+      phase = 'lobby';
+      cleanupNetwork(true);
+      if (window.location.search) {
+        window.history.replaceState(null, '', window.location.pathname);
+      }
       $('lobbyStatus').classList.add('hidden');
       showView('lobbyView');
     }
+
+    // Auto-join immediately when someone clicks a shared ?room=ABCDE invite link!
+    window.addEventListener('DOMContentLoaded', () => {
+      const params = new URLSearchParams(window.location.search);
+      const invitedRoom = params.get('room');
+      if (invitedRoom && invitedRoom.trim().length >= 4) {
+        const cleanCode = invitedRoom.trim().toUpperCase().slice(0, 5);
+        $('joinCodeInput').value = cleanCode;
+        joinRoomByCode(cleanCode);
+      }
+    });
   </script>
 </body>
 </html>
