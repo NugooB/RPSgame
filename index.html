@@ -1,0 +1,1607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>RPS Clash Online — Play Live With Friends</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background-color: #070b14;
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(99, 102, 241, 0.16) 0%, transparent 45%),
+        radial-gradient(circle at 85% 80%, rgba(236, 72, 153, 0.14) 0%, transparent 45%);
+      font-family: 'Inter', sans-serif;
+      color: #f8fafc;
+      overflow-x: hidden;
+    }
+    input {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    /* Neon Arcade Cards */
+    .glass-card {
+      background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+    .choice-btn {
+      background: linear-gradient(180deg, rgba(30, 41, 59, 0.95) 0%, rgba(15, 23, 42, 0.98) 100%);
+      border: 2px solid rgba(148, 163, 184, 0.25);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+      transition: all 0.16s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .choice-btn:hover:not(:disabled) {
+      transform: translateY(-6px) scale(1.03);
+      border-color: #38bdf8;
+      box-shadow: 0 14px 30px rgba(56, 189, 248, 0.28);
+    }
+    .choice-btn:active:not(:disabled) {
+      transform: translateY(0) scale(0.97);
+    }
+    .choice-btn.selected {
+      background: linear-gradient(180deg, #4f46e5 0%, #312e81 100%);
+      border-color: #a5b4fc;
+      box-shadow: 0 0 28px rgba(99, 102, 241, 0.65);
+      transform: translateY(-4px);
+    }
+    .choice-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    /* Hand Shake & Clash Animations */
+    @keyframes fistShakeLeft {
+      0%, 100% { transform: translateY(0) rotate(0deg); }
+      50% { transform: translateY(-24px) rotate(-18deg); }
+    }
+    @keyframes fistShakeRight {
+      0%, 100% { transform: translateY(0) scaleX(-1) rotate(0deg); }
+      50% { transform: translateY(-24px) scaleX(-1) rotate(-18deg); }
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.5); opacity: 0; }
+      70% { transform: scale(1.14); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes floatUpFade {
+      0% { opacity: 0; transform: translateY(14px) scale(0.8); }
+      15% { opacity: 1; transform: translateY(0) scale(1.05); }
+      80% { opacity: 1; transform: translateY(-24px) scale(1); }
+      100% { opacity: 0; transform: translateY(-42px) scale(0.9); }
+    }
+    .shake-left {
+      animation: fistShakeLeft 0.34s ease-in-out 3;
+    }
+    .shake-right {
+      animation: fistShakeRight 0.34s ease-in-out 3;
+    }
+    .flip-x {
+      transform: scaleX(-1);
+    }
+    .animate-pop {
+      animation: popIn 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+    .taunt-bubble {
+      animation: floatUpFade 2.4s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between relative">
+
+  <!-- CONFETTI CELEBRATION CANVAS -->
+  <canvas id="confettiCanvas" class="fixed inset-0 pointer-events-none z-40"></canvas>
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="w-full max-w-5xl mx-auto px-4 pt-4 pb-2 flex items-center justify-between z-20">
+    <div class="flex items-center gap-2.5 cursor-pointer" onclick="App.leaveToMenu()">
+      <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center text-xl shadow-lg shadow-indigo-500/30">
+        ⚡
+      </div>
+      <div>
+        <h1 class="font-black text-lg sm:text-xl tracking-tight leading-none bg-clip-text text-transparent bg-gradient-to-r from-white via-indigo-200 to-pink-300">
+          RPS CLASH
+        </h1>
+        <span id="connBadge" class="text-[11px] font-semibold text-emerald-400 flex items-center gap-1">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Live Arena Ready
+        </span>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button id="btnSound" onclick="SoundFX.toggle()" class="px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700/80 hover:border-indigo-400 text-sm font-bold transition" title="Toggle Sound">
+        🔊
+      </button>
+      <button onclick="App.toggleDeployModal(true)" class="px-3 py-2 rounded-xl bg-slate-900/90 border border-indigo-500/40 hover:border-indigo-400 text-xs sm:text-sm font-bold text-indigo-300 flex items-center gap-1.5 transition">
+        <span>☁️</span> <span class="hidden sm:inline">Host Free</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT CONTAINER -->
+  <main class="flex-1 w-full max-w-4xl mx-auto px-4 py-3 flex flex-col justify-center z-10">
+
+    <!-- ===================================================================
+         SCREEN 1: LOBBY / HOME MENU
+         =================================================================== -->
+    <section id="screenMenu" class="w-full grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+
+      <!-- Left Column: Player Identity & Match Format -->
+      <div class="lg:col-span-5 glass-card rounded-3xl p-5 sm:p-6 flex flex-col justify-between gap-5">
+        <div>
+          <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 text-xs font-bold mb-3">
+            👤 YOUR FIGHTER PROFILE
+          </div>
+
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Display Name</label>
+          <input id="inputName" type="text" maxlength="14" placeholder="Enter your name..."
+            class="w-full px-4 py-3 rounded-2xl bg-slate-950/90 border border-slate-700/90 focus:border-indigo-400 focus:outline-none text-white font-bold text-sm" />
+
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mt-4 mb-2">Choose Avatar</label>
+          <div id="avatarGrid" class="grid grid-cols-6 gap-2">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Match Format Selector -->
+        <div class="pt-3 border-t border-slate-800/90">
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Match Format</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="App.setFormat(3)" id="fmt_3" class="fmt-btn py-2.5 px-2 rounded-xl font-bold text-xs border border-indigo-400 bg-indigo-600/30 text-white transition">
+              Best of 3
+            </button>
+            <button onclick="App.setFormat(5)" id="fmt_5" class="fmt-btn py-2.5 px-2 rounded-xl font-bold text-xs border border-slate-700 bg-slate-900/70 text-slate-300 hover:border-slate-500 transition">
+              Best of 5
+            </button>
+            <button onclick="App.setFormat(0)" id="fmt_0" class="fmt-btn py-2.5 px-2 rounded-xl font-bold text-xs border border-slate-700 bg-slate-900/70 text-slate-300 hover:border-slate-500 transition">
+              Endless ∞
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Play Online With Friends + Solo / Pass & Play -->
+      <div class="lg:col-span-7 flex flex-col gap-4">
+
+        <!-- Online Multiplayer Card -->
+        <div class="glass-card rounded-3xl p-5 sm:p-6 border-indigo-500/30 relative overflow-hidden">
+          <div class="absolute -top-16 -right-16 w-44 h-44 bg-indigo-500/15 rounded-full blur-3xl pointer-events-none"></div>
+
+          <div class="flex items-center justify-between mb-2">
+            <span class="px-3 py-1 rounded-full bg-pink-500/15 border border-pink-400/30 text-pink-300 text-xs font-bold">
+              🌐 PLAY ONLINE WITH FRIENDS
+            </span>
+            <span id="onlineStatusHint" class="text-xs text-slate-400 font-medium">Real-time Sync</span>
+          </div>
+          <h2 class="text-xl sm:text-2xl font-black text-white">Multiplayer Clash Room</h2>
+          <p class="text-slate-400 text-xs sm:text-sm mt-1">
+            Create a private 5-letter room code and send the link to a friend, or enter their code below!
+          </p>
+
+          <div class="mt-5 flex flex-col sm:flex-row gap-3">
+            <button id="btnCreateRoom" onclick="App.createOnlineRoom()"
+              class="flex-1 py-3.5 px-5 rounded-2xl font-extrabold text-sm bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 hover:from-indigo-400 hover:to-pink-400 text-white shadow-lg shadow-indigo-500/25 transition transform hover:-translate-y-0.5">
+              ✨ Create Room & Invite
+            </button>
+          </div>
+
+          <div class="my-4 flex items-center gap-3 text-xs text-slate-500 font-bold">
+            <div class="flex-1 h-px bg-slate-800"></div>
+            <span>OR JOIN FRIEND'S CODE</span>
+            <div class="flex-1 h-px bg-slate-800"></div>
+          </div>
+
+          <div class="flex gap-2">
+            <input id="inputRoomCode" type="text" maxlength="5" placeholder="CODE (e.g. K7X9P)"
+              class="flex-1 uppercase tracking-widest text-center font-black text-base px-4 py-3 rounded-2xl bg-slate-950/90 border border-slate-700 focus:border-pink-400 focus:outline-none text-amber-300" />
+            <button id="btnJoinRoom" onclick="App.joinOnlineRoom()"
+              class="px-6 py-3 rounded-2xl font-extrabold text-sm bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white transition">
+              Join →
+            </button>
+          </div>
+        </div>
+
+        <!-- Instant Solo vs Smart AI & Local 2-Player Modes -->
+        <div class="glass-card rounded-3xl p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button onclick="App.startAiMode()"
+            class="p-4 rounded-2xl bg-slate-900/90 hover:bg-slate-800/90 border border-cyan-500/30 hover:border-cyan-400 text-left transition group">
+            <div class="flex items-center justify-between">
+              <span class="text-2xl">🤖</span>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300">INSTANT</span>
+            </div>
+            <div class="font-extrabold text-base text-white mt-2 group-hover:text-cyan-300 transition">Play vs. Smart AI</div>
+            <div class="text-xs text-slate-400 mt-0.5">Adaptive bot that tries to read your patterns</div>
+          </button>
+
+          <button onclick="App.startLocalPassMode()"
+            class="p-4 rounded-2xl bg-slate-900/90 hover:bg-slate-800/90 border border-amber-500/30 hover:border-amber-400 text-left transition group">
+            <div class="flex items-center justify-between">
+              <span class="text-2xl">📱</span>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300">SAME DEVICE</span>
+            </div>
+            <div class="font-extrabold text-base text-white mt-2 group-hover:text-amber-300 transition">2P Pass & Play</div>
+            <div class="text-xs text-slate-400 mt-0.5">Secret turns on one phone or keyboard</div>
+          </button>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         SCREEN 2: BATTLE ARENA (Online, AI, & Local Pass-and-Play)
+         =================================================================== -->
+    <section id="screenArena" class="hidden w-full flex flex-col gap-4">
+
+      <!-- Top Room / Mode Info Bar -->
+      <div class="glass-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <button onclick="App.leaveToMenu()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700 transition">
+            ← Leave
+          </button>
+          <span id="arenaModeBadge" class="px-3 py-1 rounded-xl bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 text-xs font-extrabold">
+            Best of 3
+          </span>
+          <span id="roundCounterBadge" class="text-xs font-bold text-slate-400">Round 1</span>
+        </div>
+
+        <!-- Share Room Code Controls (Visible in Online Mode) -->
+        <div id="roomShareBar" class="hidden flex items-center gap-2">
+          <div class="px-3 py-1 rounded-xl bg-slate-950 border border-amber-400/40 flex items-center gap-2">
+            <span class="text-[11px] text-slate-400 font-semibold">CODE:</span>
+            <span id="displayRoomCode" class="font-mono font-black text-sm tracking-widest text-amber-300">-----</span>
+          </div>
+          <button onclick="App.copyRoomCode()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-white transition">
+            📋 Copy Code
+          </button>
+          <button onclick="App.copyInviteLink()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white shadow transition">
+            🔗 Share Link
+          </button>
+        </div>
+      </div>
+
+      <!-- Scoreboard & Players Bar -->
+      <div class="glass-card rounded-3xl p-4 sm:p-6 relative overflow-hidden">
+
+        <!-- Players Header -->
+        <div class="grid grid-cols-3 items-center gap-2">
+          <!-- Player 1 (You / Left) -->
+          <div class="flex flex-col items-start relative">
+            <div id="tauntLeft" class="hidden absolute -top-8 left-2 z-30 px-3 py-1 rounded-full bg-indigo-600 text-white font-extrabold text-xs shadow-lg"></div>
+            <div class="flex items-center gap-2.5">
+              <div id="p1Avatar" class="w-11 h-11 sm:w-13 sm:h-13 rounded-2xl bg-indigo-500/20 border-2 border-indigo-400 flex items-center justify-center text-2xl sm:text-3xl">
+                😎
+              </div>
+              <div>
+                <div class="flex items-center gap-1.5">
+                  <span id="p1Name" class="font-extrabold text-sm sm:text-base text-white truncate max-w-[100px] sm:max-w-[150px]">You</span>
+                  <span id="p1Streak" class="hidden px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-black">🔥2</span>
+                </div>
+                <div id="p1StatusText" class="text-[11px] font-semibold text-indigo-300">Picking...</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Center Score Pill -->
+          <div class="flex flex-col items-center justify-center">
+            <div class="px-4 sm:px-6 py-2 rounded-2xl bg-slate-950/90 border border-slate-700/90 flex items-center gap-3 sm:gap-5 shadow-inner">
+              <span id="scoreLeft" class="font-black text-2xl sm:text-4xl text-indigo-400">0</span>
+              <span class="text-xs font-black text-slate-500 uppercase">VS</span>
+              <span id="scoreRight" class="font-black text-2xl sm:text-4xl text-pink-400">0</span>
+            </div>
+            <div id="targetWinsHint" class="text-[11px] font-bold text-slate-400 mt-1">First to 2 wins</div>
+          </div>
+
+          <!-- Player 2 (Friend / AI / Right) -->
+          <div class="flex flex-col items-end text-right relative">
+            <div id="tauntRight" class="hidden absolute -top-8 right-2 z-30 px-3 py-1 rounded-full bg-pink-600 text-white font-extrabold text-xs shadow-lg"></div>
+            <div class="flex items-center gap-2.5 flex-row-reverse">
+              <div id="p2Avatar" class="w-11 h-11 sm:w-13 sm:h-13 rounded-2xl bg-pink-500/20 border-2 border-pink-400 flex items-center justify-center text-2xl sm:text-3xl">
+                ⏳
+              </div>
+              <div>
+                <div class="flex items-center justify-end gap-1.5">
+                  <span id="p2Streak" class="hidden px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-black">🔥2</span>
+                  <span id="p2Name" class="font-extrabold text-sm sm:text-base text-white truncate max-w-[100px] sm:max-w-[150px]">Waiting...</span>
+                </div>
+                <div id="p2StatusText" class="text-[11px] font-semibold text-pink-300">Invite a friend</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CENTER CLASH STAGE -->
+        <div class="my-6 py-6 px-4 rounded-3xl bg-slate-950/75 border border-slate-800/90 min-h-[195px] flex flex-col items-center justify-center relative">
+
+          <!-- Waiting For Friend Overlay (Online Lobby before Guest joins) -->
+          <div id="waitingOverlay" class="hidden flex flex-col items-center text-center max-w-md mx-auto">
+            <div class="text-3xl mb-2 animate-bounce">📡</div>
+            <h3 class="font-extrabold text-base sm:text-lg text-white">Waiting for your friend to join...</h3>
+            <p class="text-xs text-slate-400 mt-1">
+              Share Room Code <span id="waitCodeText" class="font-mono font-black text-amber-300 px-1.5 py-0.5 rounded bg-slate-900">-----</span> or send them the invite link!
+            </p>
+            <div class="mt-4 flex gap-2">
+              <button onclick="App.copyInviteLink()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-extrabold text-white shadow">
+                🔗 Copy Invite Link
+              </button>
+              <button onclick="App.copyRoomCode()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200">
+                📋 Copy Code
+              </button>
+            </div>
+          </div>
+
+          <!-- Active Clash Hands Display -->
+          <div id="clashDisplay" class="w-full flex flex-col items-center">
+            <div class="w-full max-w-md flex items-center justify-around">
+              <!-- Left Hand -->
+              <div class="flex flex-col items-center">
+                <div id="handLeft" class="text-6xl sm:text-7xl transition-transform select-none">✊</div>
+                <span id="handLeftLabel" class="mt-2 text-xs font-bold text-slate-400 uppercase tracking-wider">Ready</span>
+              </div>
+
+              <!-- Center Banner / Countdown -->
+              <div class="flex flex-col items-center px-2 text-center">
+                <div id="clashBanner" class="font-black text-lg sm:text-2xl tracking-tight text-amber-300">
+                  MAKE YOUR MOVE!
+                </div>
+                <div id="clashSubtext" class="text-xs text-slate-400 font-semibold mt-0.5">
+                  Picks stay hidden until both lock in
+                </div>
+              </div>
+
+              <!-- Right Hand -->
+              <div class="flex flex-col items-center">
+                <div id="handRight" class="text-6xl sm:text-7xl flip-x transition-transform select-none">✊</div>
+                <span id="handRightLabel" class="mt-2 text-xs font-bold text-slate-400 uppercase tracking-wider">Ready</span>
+              </div>
+            </div>
+
+            <!-- Next Round / Match Over Action Bar -->
+            <div id="postRoundBar" class="hidden mt-5 flex flex-wrap items-center justify-center gap-3">
+              <button id="btnNextAction" onclick="App.handleNextAction()"
+                class="px-7 py-2.5 rounded-2xl font-extrabold text-sm bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 shadow-lg shadow-emerald-500/25 transition">
+                Next Round →
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ROCK / PAPER / SCISSORS PICKER DECK -->
+        <div id="pickerSection">
+          <div id="turnPromptBanner" class="text-center text-xs font-extrabold uppercase tracking-wider text-indigo-300 mb-3">
+            Choose Your Weapon (Keys: 1, 2, 3)
+          </div>
+          <div class="grid grid-cols-3 gap-3 sm:gap-4 max-w-lg mx-auto">
+            <button id="pick_rock" onclick="App.submitMove('rock')" class="choice-btn rounded-2xl p-4 sm:p-5 flex flex-col items-center gap-1.5">
+              <span class="text-4xl sm:text-5xl">🪨</span>
+              <span class="font-extrabold text-xs sm:text-sm text-white tracking-wide">ROCK</span>
+              <span class="text-[10px] text-slate-400 font-semibold">Crushes Scissors</span>
+            </button>
+
+            <button id="pick_paper" onclick="App.submitMove('paper')" class="choice-btn rounded-2xl p-4 sm:p-5 flex flex-col items-center gap-1.5">
+              <span class="text-4xl sm:text-5xl">📄</span>
+              <span class="font-extrabold text-xs sm:text-sm text-white tracking-wide">PAPER</span>
+              <span class="text-[10px] text-slate-400 font-semibold">Covers Rock</span>
+            </button>
+
+            <button id="pick_scissors" onclick="App.submitMove('scissors')" class="choice-btn rounded-2xl p-4 sm:p-5 flex flex-col items-center gap-1.5">
+              <span class="text-4xl sm:text-5xl">✂️</span>
+              <span class="font-extrabold text-xs sm:text-sm text-white tracking-wide">SCISSORS</span>
+              <span class="text-[10px] text-slate-400 font-semibold">Cuts Paper</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- QUICK EMOJI REACTIONS / TAUNTS BAR -->
+        <div id="tauntBar" class="mt-5 pt-4 border-t border-slate-800/80 flex flex-wrap items-center justify-center gap-2">
+          <span class="text-[11px] font-bold text-slate-500 uppercase mr-1">Quick Emote:</span>
+          <button onclick="App.sendTaunt('🤝 GG!')" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-xs font-bold text-slate-200 transition active:scale-95">🤝 GG!</button>
+          <button onclick="App.sendTaunt('🔥 Too Fast!')" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-xs font-bold text-slate-200 transition active:scale-95">🔥 Too Fast!</button>
+          <button onclick="App.sendTaunt('🍀 Pure Luck!')" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-xs font-bold text-slate-200 transition active:scale-95">🍀 Pure Luck!</button>
+          <button onclick="App.sendTaunt('🧠 Mind Read!')" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-xs font-bold text-slate-200 transition active:scale-95">🧠 Mind Read!</button>
+          <button onclick="App.sendTaunt('🔄 Rematch?')" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-xs font-bold text-slate-200 transition active:scale-95">🔄 Rematch?</button>
+        </div>
+
+      </div>
+
+      <!-- Recent Rounds History Strip -->
+      <div class="glass-card rounded-2xl px-4 py-2.5 flex items-center justify-between gap-2 text-xs">
+        <span class="font-bold text-slate-400 uppercase tracking-wider text-[11px]">Match Log:</span>
+        <div id="historyStrip" class="flex-1 flex items-center gap-2 overflow-x-auto py-0.5 text-slate-300 font-semibold">
+          <span class="text-slate-500 italic">No rounds played yet</span>
+        </div>
+        <span id="uidFooter" class="hidden sm:inline text-[10px] font-mono text-slate-500"></span>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="w-full text-center py-3 text-[11px] text-slate-500 z-10">
+    RPS Clash Online • Simultaneous Hidden Picks • Instant Friend Rooms
+  </footer>
+
+  <!-- CLOUDFLARE + GITHUB + FIREBASE SELF-HOSTING GUIDE MODAL -->
+  <div id="deployModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-4">
+    <div class="max-w-lg w-full glass-card rounded-3xl p-6 border-indigo-500/40 text-left">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 class="font-black text-lg text-white flex items-center gap-2">☁️ Publish on GitHub + Cloudflare Pages</h3>
+        <button onclick="App.toggleDeployModal(false)" class="text-slate-400 hover:text-white font-bold text-lg px-2">✕</button>
+      </div>
+      <div class="mt-4 space-y-3 text-xs sm:text-sm text-slate-300 leading-relaxed">
+        <p>Right now in this preview, <b>Online Friend Rooms</b> work out-of-the-box! When you self-host on your own Cloudflare domain (<code class="text-indigo-300 font-mono">*.pages.dev</code>):</p>
+        <ol class="list-decimal list-inside space-y-2 text-slate-300">
+          <li>Save this file as <code class="bg-slate-950 px-1.5 py-0.5 rounded text-amber-300 font-mono">index.html</code> and upload it to a <b>GitHub</b> repository.</li>
+          <li>For live online rooms on your own domain, create a free project at <b>console.firebase.google.com</b> → enable <b>Authentication (Anonymous)</b> and <b>Firestore Database</b>.</li>
+          <li>Paste your Firebase web config object into <code class="bg-slate-950 px-1.5 py-0.5 rounded text-indigo-300 font-mono">CUSTOM_FIREBASE_CONFIG</code> inside the script tag of <code class="font-mono">index.html</code>.</li>
+          <li>In <b>Cloudflare Dashboard → Workers & Pages → Create → Pages → Connect to Git</b>, pick your repo and click <b>Save & Deploy</b>!</li>
+        </ol>
+      </div>
+      <div class="mt-5 text-right">
+        <button onclick="App.toggleDeployModal(false)" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-extrabold text-xs text-white">
+          Awesome, Got It!
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toastBox" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none"></div>
+
+  <!-- APPLICATION & FIREBASE REAL-TIME MULTIPLAYER SCRIPT -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    /* =========================================================================
+       OPTIONAL SELF-HOSTING CONFIG (For deploying on your own Cloudflare Pages)
+       Leave null in preview; paste your Firebase Web Config here if self-hosted!
+       ========================================================================= */
+    const CUSTOM_FIREBASE_CONFIG = null;
+
+    /* =========================================================================
+       1. PROCEDURAL WEB AUDIO SOUND ENGINE & CONFETTI
+       ========================================================================= */
+    const SoundFX = {
+      ctx: null,
+      muted: false,
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+      },
+
+      toggle() {
+        this.muted = !this.muted;
+        document.getElementById('btnSound').textContent = this.muted ? '🔇' : '🔊';
+      },
+
+      play(type) {
+        if (this.muted) return;
+        try {
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+
+          const tone = (freq, dur, wave = 'sine', vol = 0.12, delay = 0, slideTo = null) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = wave;
+            osc.frequency.setValueAtTime(freq, now + delay);
+            if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + delay + dur);
+            gain.gain.setValueAtTime(vol, now + delay);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + delay + dur);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + delay);
+            osc.stop(now + delay + dur);
+          };
+
+          if (type === 'click') {
+            tone(580, 0.06, 'triangle', 0.1, 0, 760);
+          } else if (type === 'lock') {
+            tone(440, 0.07, 'sine', 0.11, 0);
+            tone(660, 0.09, 'sine', 0.12, 0.06);
+          } else if (type === 'shake') {
+            tone(220, 0.08, 'triangle', 0.12, 0, 140);
+          } else if (type === 'win') {
+            [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, 0.22, 'triangle', 0.14, i * 0.08));
+          } else if (type === 'lose') {
+            [392, 349.23, 311.13].forEach((f, i) => tone(f, 0.22, 'sawtooth', 0.08, i * 0.1));
+          } else if (type === 'draw') {
+            tone(440, 0.1, 'sine', 0.1, 0);
+            tone(440, 0.12, 'sine', 0.1, 0.12);
+          } else if (type === 'taunt') {
+            tone(740, 0.08, 'sine', 0.08, 0, 980);
+          }
+        } catch (e) {}
+      }
+    };
+    window.SoundFX = SoundFX;
+
+    // Lightweight Canvas Confetti Burst
+    const Confetti = {
+      particles: [],
+      animating: false,
+      fire() {
+        const canvas = document.getElementById('confettiCanvas');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        const colors = ['#6366f1', '#ec4899', '#38bdf8', '#fbbf24', '#34d399'];
+        for (let i = 0; i < 85; i++) {
+          this.particles.push({
+            x: canvas.width * 0.5 + (Math.random() - 0.5) * 160,
+            y: canvas.height * 0.45,
+            vx: (Math.random() - 0.5) * 15,
+            vy: -7 - Math.random() * 11,
+            size: 6 + Math.random() * 6,
+            color: colors[i % colors.length],
+            rot: Math.random() * Math.PI,
+            vRot: (Math.random() - 0.5) * 0.25,
+            life: 1.0
+          });
+        }
+        if (!this.animating) {
+          this.animating = true;
+          this.loop();
+        }
+      },
+      loop() {
+        const canvas = document.getElementById('confettiCanvas');
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+          const p = this.particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.35;
+          p.rot += p.vRot;
+          p.life -= 0.012;
+          if (p.life <= 0 || p.y > canvas.height + 30) {
+            this.particles.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.life);
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+          ctx.restore();
+        }
+
+        if (this.particles.length > 0) {
+          requestAnimationFrame(() => this.loop());
+        } else {
+          this.animating = false;
+        }
+      }
+    };
+
+    /* =========================================================================
+       2. GAME CONSTANTS & HELPERS
+       ========================================================================= */
+    const AVATARS = ['😎', '🥷', '🦊', '🐉', '🤖', '👑', '⚡', '🔥', '🦁', '👾', '🧙', '🐼'];
+    const MOVE_META = {
+      rock:     { emoji: '🪨', label: 'Rock',     beats: 'scissors' },
+      paper:    { emoji: '📄', label: 'Paper',    beats: 'rock' },
+      scissors: { emoji: '✂️', label: 'Scissors', beats: 'paper' }
+    };
+
+    function evaluateRound(m1, m2) {
+      if (m1 === m2) return 'draw';
+      return MOVE_META[m1].beats === m2 ? 'p1' : 'p2';
+    }
+
+    function copyTextSafe(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    /* =========================================================================
+       3. MAIN APPLICATION CONTROLLER
+       ========================================================================= */
+    const App = {
+      // Firebase state
+      db: null,
+      auth: null,
+      user: null,
+      appId: typeof __app_id !== 'undefined' ? __app_id : 'rps-clash-online',
+      firebaseReady: false,
+      unsubscribeRoom: null,
+
+      // Player preferences
+      playerName: 'Player ' + Math.floor(100 + Math.random() * 900),
+      playerAvatar: '😎',
+      bestOf: 3, // 3, 5, or 0 (Endless)
+
+      // Active match state
+      mode: null, // 'online' | 'ai' | 'local'
+      roomCode: null,
+      myRole: 'host', // 'host' (left/p1) or 'guest' (right/p2) — in UI we always render YOU on Left!
+      roomData: null,
+      isAnimatingReveal: false,
+      lastAnimatedRoundKey: null,
+      lastSeenTauntTs: 0,
+
+      // Local / AI state
+      localState: null,
+      aiHistory: [], // stores player's past moves so Smart AI predicts patterns
+
+      async init() {
+        this.renderAvatars();
+        document.getElementById('inputName').value = this.playerName;
+
+        // Keyboard shortcuts 1 / 2 / 3 for fast Rock / Paper / Scissors
+        window.addEventListener('keydown', (e) => {
+          if (document.getElementById('screenArena').classList.contains('hidden')) return;
+          if (e.target.tagName === 'INPUT') return;
+          if (e.key === '1') this.submitMove('rock');
+          else if (e.key === '2') this.submitMove('paper');
+          else if (e.key === '3') this.submitMove('scissors');
+        });
+
+        // Check URL parameter ?room=ABCDE for instant room code prefill
+        const params = new URLSearchParams(window.location.search);
+        const urlRoom = params.get('room');
+        if (urlRoom) {
+          document.getElementById('inputRoomCode').value = urlRoom.toUpperCase().slice(0, 5);
+        }
+
+        await this.initFirebase();
+
+        // Auto-notify if a room link was opened
+        if (urlRoom && this.firebaseReady) {
+          this.toast(`🔗 Room code ${urlRoom.toUpperCase()} loaded! Click Join →`, 'border-amber-400 text-amber-200');
+        }
+      },
+
+      async initFirebase() {
+        try {
+          let config = null;
+          if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+            config = JSON.parse(__firebase_config);
+          } else if (CUSTOM_FIREBASE_CONFIG) {
+            config = CUSTOM_FIREBASE_CONFIG;
+          }
+
+          if (!config) {
+            document.getElementById('onlineStatusHint').textContent = 'Configure Firebase for Custom Domain';
+            return;
+          }
+
+          const app = initializeApp(config);
+          this.auth = getAuth(app);
+          this.db = getFirestore(app);
+
+          // RULE 3: Authenticate FIRST before any Firestore operations
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(this.auth, __initial_auth_token);
+          } else {
+            await signInAnonymously(this.auth);
+          }
+
+          onAuthStateChanged(this.auth, (u) => {
+            this.user = u;
+            if (u) {
+              this.firebaseReady = true;
+              const uidEl = document.getElementById('uidFooter');
+              if (uidEl) uidEl.textContent = `ID: ${u.uid}`;
+            }
+          });
+
+          this.user = this.auth.currentUser;
+          if (this.user) {
+            this.firebaseReady = true;
+            const uidEl = document.getElementById('uidFooter');
+            if (uidEl) uidEl.textContent = `ID: ${this.user.uid}`;
+          }
+        } catch (err) {
+          console.error('Firebase init error:', err);
+          document.getElementById('onlineStatusHint').textContent = 'Offline Mode (Solo & 2P Ready)';
+        }
+      },
+
+      renderAvatars() {
+        const grid = document.getElementById('avatarGrid');
+        grid.innerHTML = '';
+        AVATARS.forEach((emoji) => {
+          const btn = document.createElement('button');
+          const active = emoji === this.playerAvatar;
+          btn.className = `py-2 rounded-xl text-xl border transition ${
+            active
+              ? 'bg-indigo-600/40 border-indigo-400 scale-105 shadow'
+              : 'bg-slate-900/70 border-slate-800 hover:border-slate-600'
+          }`;
+          btn.textContent = emoji;
+          btn.onclick = () => {
+            SoundFX.play('click');
+            this.playerAvatar = emoji;
+            this.renderAvatars();
+          };
+          grid.appendChild(btn);
+        });
+      },
+
+      syncProfileInputs() {
+        const val = document.getElementById('inputName').value.trim();
+        if (val) this.playerName = val.slice(0, 14);
+      },
+
+      setFormat(num) {
+        SoundFX.play('click');
+        this.bestOf = num;
+        [3, 5, 0].forEach((n) => {
+          const btn = document.getElementById('fmt_' + n);
+          if (n === num) {
+            btn.className = 'fmt-btn py-2.5 px-2 rounded-xl font-bold text-xs border border-indigo-400 bg-indigo-600/30 text-white transition';
+          } else {
+            btn.className = 'fmt-btn py-2.5 px-2 rounded-xl font-bold text-xs border border-slate-700 bg-slate-900/70 text-slate-300 hover:border-slate-500 transition';
+          }
+        });
+      },
+
+      toast(msg, borderTextClass = 'border-indigo-400 text-indigo-100') {
+        const box = document.getElementById('toastBox');
+        const el = document.createElement('div');
+        el.className = `px-4 py-2 rounded-full bg-slate-950/95 border ${borderTextClass} text-xs sm:text-sm font-extrabold shadow-2xl transition-all duration-300`;
+        el.textContent = msg;
+        box.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(-8px)';
+          setTimeout(() => el.remove(), 280);
+        }, 2500);
+      },
+
+      toggleDeployModal(show) {
+        document.getElementById('deployModal').classList.toggle('hidden', !show);
+      },
+
+      formatLabel(bestOf) {
+        if (bestOf === 0) return 'Endless Clash ∞';
+        return `Best of ${bestOf}`;
+      },
+
+      targetWinsCount(bestOf) {
+        if (bestOf === 0) return Infinity;
+        return Math.ceil(bestOf / 2);
+      },
+
+      /* =====================================================================
+         4. ONLINE MULTIPLAYER ROOMS (Firestore Real-Time Sync)
+         ===================================================================== */
+      generateCode() {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let out = '';
+        for (let i = 0; i < 5; i++) out += chars[Math.floor(Math.random() * chars.length)];
+        return out;
+      },
+
+      getRoomDocRef(code) {
+        // RULE 1: Strict public artifact collection path
+        return doc(this.db, 'artifacts', this.appId, 'public', 'data', 'rps_rooms', code);
+      },
+
+      async createOnlineRoom() {
+        this.syncProfileInputs();
+        SoundFX.play('click');
+
+        if (!this.firebaseReady || !this.user) {
+          this.toast('⚠️ Live cloud rooms require Firebase config (see Host Free guide). Try Solo AI or 2P!', 'border-amber-400 text-amber-200');
+          return;
+        }
+
+        const btn = document.getElementById('btnCreateRoom');
+        btn.disabled = true;
+        btn.textContent = 'Creating Room...';
+
+        try {
+          const code = this.generateCode();
+          const initialRoom = {
+            roomCode: code,
+            bestOf: this.bestOf,
+            round: 1,
+            status: 'waiting', // 'waiting' | 'picking'
+            hostId: this.user.uid,
+            hostName: this.playerName,
+            hostAvatar: this.playerAvatar,
+            hostMove: '',
+            hostScore: 0,
+            hostStreak: 0,
+            guestId: '',
+            guestName: '',
+            guestAvatar: '',
+            guestMove: '',
+            guestScore: 0,
+            guestStreak: 0,
+            historyJson: '[]',
+            tauntSender: '',
+            tauntText: '',
+            tauntTs: 0,
+            updatedAt: Date.now()
+          };
+
+          await setDoc(this.getRoomDocRef(code), initialRoom);
+          this.enterOnlineArena(code, 'host');
+          this.toast(`✨ Room ${code} created! Share the code with your friend!`);
+        } catch (err) {
+          console.error('Create room error:', err);
+          this.toast('❌ Could not create room. Please try again.', 'border-rose-400 text-rose-200');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '✨ Create Room & Invite';
+        }
+      },
+
+      async joinOnlineRoom() {
+        this.syncProfileInputs();
+        SoundFX.play('click');
+
+        if (!this.firebaseReady || !this.user) {
+          this.toast('⚠️ Live cloud rooms require Firebase config (see Host Free guide).', 'border-amber-400 text-amber-200');
+          return;
+        }
+
+        const rawCode = document.getElementById('inputRoomCode').value.trim().toUpperCase();
+        if (rawCode.length < 4) {
+          this.toast('🔑 Enter a valid 5-character room code!', 'border-amber-400 text-amber-200');
+          return;
+        }
+
+        const btn = document.getElementById('btnJoinRoom');
+        btn.disabled = true;
+        btn.textContent = 'Joining...';
+
+        try {
+          const ref = this.getRoomDocRef(rawCode);
+          const snap = await getDoc(ref);
+          if (!snap.exists()) {
+            this.toast(`❌ Room "${rawCode}" not found! Check the code.`, 'border-rose-400 text-rose-200');
+            return;
+          }
+
+          const data = snap.data();
+          let role = 'guest';
+
+          if (data.hostId === this.user.uid) {
+            role = 'host';
+          } else if (data.guestId && data.guestId !== this.user.uid) {
+            this.toast('⚠️ That room already has 2 players!', 'border-amber-400 text-amber-200');
+            return;
+          } else {
+            await updateDoc(ref, {
+              guestId: this.user.uid,
+              guestName: this.playerName,
+              guestAvatar: this.playerAvatar,
+              status: 'picking',
+              updatedAt: Date.now()
+            });
+          }
+
+          this.enterOnlineArena(rawCode, role);
+          this.toast(`🎉 Joined Room ${rawCode}! Game On!`);
+        } catch (err) {
+          console.error('Join room error:', err);
+          this.toast('❌ Failed to join room.', 'border-rose-400 text-rose-200');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Join →';
+        }
+      },
+
+      enterOnlineArena(code, role) {
+        if (this.unsubscribeRoom) this.unsubscribeRoom();
+        this.mode = 'online';
+        this.roomCode = code;
+        this.myRole = role;
+        this.isAnimatingReveal = false;
+        this.lastAnimatedRoundKey = null;
+        this.lastSeenTauntTs = Date.now();
+
+        document.getElementById('screenMenu').classList.add('hidden');
+        document.getElementById('screenArena').classList.remove('hidden');
+        document.getElementById('roomShareBar').classList.remove('hidden');
+        document.getElementById('tauntBar').classList.remove('hidden');
+        document.getElementById('displayRoomCode').textContent = code;
+        document.getElementById('waitCodeText').textContent = code;
+
+        // Subscribe to real-time room updates with error callback
+        const ref = this.getRoomDocRef(code);
+        this.unsubscribeRoom = onSnapshot(
+          ref,
+          (snap) => {
+            if (!snap.exists()) return;
+            this.roomData = snap.data();
+            this.renderOnlineState();
+          },
+          (err) => {
+            console.error('Room snapshot error:', err);
+            this.toast('⚠️ Connection lost. Retrying...', 'border-rose-400 text-rose-200');
+          }
+        );
+      },
+
+      renderOnlineState() {
+        const d = this.roomData;
+        if (!d) return;
+
+        const iAmHost = this.myRole === 'host';
+        const myName = iAmHost ? d.hostName : d.guestName;
+        const myAvatar = iAmHost ? d.hostAvatar : d.guestAvatar;
+        const myMove = iAmHost ? d.hostMove : d.guestMove;
+        const myScore = iAmHost ? d.hostScore : d.guestScore;
+        const myStreak = iAmHost ? d.hostStreak : d.guestStreak;
+
+        const oppJoined = Boolean(d.guestId);
+        const oppName = iAmHost ? (oppJoined ? d.guestName : 'Waiting...') : d.hostName;
+        const oppAvatar = iAmHost ? (oppJoined ? d.guestAvatar : '⏳') : d.hostAvatar;
+        const oppMove = iAmHost ? d.guestMove : d.hostMove;
+        const oppScore = iAmHost ? d.guestScore : d.hostScore;
+        const oppStreak = iAmHost ? d.guestStreak : d.hostStreak;
+
+        // Incoming live emoji taunt bubble
+        if (d.tauntTs && d.tauntTs > this.lastSeenTauntTs && d.tauntText) {
+          this.lastSeenTauntTs = d.tauntTs;
+          const fromMe = d.tauntSender === this.myRole;
+          this.showTauntBubble(fromMe ? 'left' : 'right', d.tauntText);
+        }
+
+        // Header badges
+        document.getElementById('arenaModeBadge').textContent = this.formatLabel(d.bestOf);
+        document.getElementById('roundCounterBadge').textContent = `Round ${d.round}`;
+        const targetWins = this.targetWinsCount(d.bestOf);
+        document.getElementById('targetWinsHint').textContent =
+          d.bestOf === 0 ? 'Endless Series' : `First to ${targetWins} wins`;
+
+        // Scoreboard & Profiles
+        document.getElementById('p1Avatar').textContent = myAvatar || '😎';
+        document.getElementById('p1Name').textContent = (myName || 'You') + ' (You)';
+        document.getElementById('p2Avatar').textContent = oppAvatar || '⏳';
+        document.getElementById('p2Name').textContent = oppName;
+
+        // If we haven't animated the current clash yet, don't spoil new score mid-shake
+        if (!this.isAnimatingReveal) {
+          document.getElementById('scoreLeft').textContent = myScore;
+          document.getElementById('scoreRight').textContent = oppScore;
+          this.updateStreakBadge('p1Streak', myStreak);
+          this.updateStreakBadge('p2Streak', oppStreak);
+          this.renderHistoryStrip(JSON.parse(d.historyJson || '[]'), iAmHost);
+        }
+
+        // Waiting for Friend Lobby State
+        if (!oppJoined) {
+          document.getElementById('waitingOverlay').classList.remove('hidden');
+          document.getElementById('clashDisplay').classList.add('hidden');
+          document.getElementById('p1StatusText').textContent = 'Ready in Lobby';
+          document.getElementById('p2StatusText').textContent = 'Share code to invite';
+          this.setPickerState(null, true);
+          return;
+        }
+
+        document.getElementById('waitingOverlay').classList.add('hidden');
+        document.getElementById('clashDisplay').classList.remove('hidden');
+
+        // Both Players Locked In -> Trigger Simultaneous 3-2-1 Shake & Reveal!
+        const roundKey = `${d.round}_${d.hostMove}_${d.guestMove}`;
+        if (myMove && oppMove) {
+          if (this.lastAnimatedRoundKey !== roundKey && !this.isAnimatingReveal) {
+            this.lastAnimatedRoundKey = roundKey;
+            this.playClashRevealSequence(myMove, oppMove, () => {
+              this.finishOnlineReveal(d, iAmHost, myMove, oppMove);
+            });
+          }
+          return;
+        }
+
+        if (this.isAnimatingReveal) return;
+
+        // Normal Picking State (Hidden Simultaneous Picks)
+        document.getElementById('postRoundBar').classList.add('hidden');
+        document.getElementById('handLeft').textContent = myMove ? '🔒' : '✊';
+        document.getElementById('handLeftLabel').textContent = myMove ? 'Locked In!' : 'Picking...';
+        document.getElementById('handRight').textContent = oppMove ? '🔒' : '✊';
+        document.getElementById('handRightLabel').textContent = oppMove ? 'Locked In!' : 'Thinking...';
+
+        document.getElementById('p1StatusText').textContent = myMove ? '✅ Locked In' : 'Choosing move...';
+        document.getElementById('p2StatusText').textContent = oppMove ? '✅ Locked In!' : 'Choosing move...';
+
+        if (myMove && !oppMove) {
+          document.getElementById('clashBanner').textContent = 'LOCKED IN!';
+          document.getElementById('clashBanner').className = 'font-black text-lg sm:text-2xl tracking-tight text-indigo-300';
+          document.getElementById('clashSubtext').textContent = `Waiting for ${oppName} to pick...`;
+        } else if (!myMove && oppMove) {
+          document.getElementById('clashBanner').textContent = `${oppName.toUpperCase()} IS READY!`;
+          document.getElementById('clashBanner').className = 'font-black text-lg sm:text-2xl tracking-tight text-pink-300 animate-pulse';
+          document.getElementById('clashSubtext').textContent = 'Your opponent locked in — make your pick!';
+        } else {
+          document.getElementById('clashBanner').textContent = 'MAKE YOUR MOVE!';
+          document.getElementById('clashBanner').className = 'font-black text-lg sm:text-2xl tracking-tight text-amber-300';
+          document.getElementById('clashSubtext').textContent = 'Picks stay secret until both players lock in';
+        }
+
+        document.getElementById('turnPromptBanner').textContent = myMove
+          ? `You picked ${MOVE_META[myMove].emoji} ${MOVE_META[myMove].label} (secretly locked)`
+          : 'Choose Your Weapon (Keys: 1, 2, 3)';
+
+        this.setPickerState(myMove, Boolean(myMove));
+      },
+
+      async finishOnlineReveal(d, iAmHost, myMove, oppMove) {
+        // Compute updated scores deterministically
+        const outcomeHost = evaluateRound(d.hostMove, d.guestMove); // 'draw' | 'p1'(host) | 'p2'(guest)
+        let newHostScore = d.hostScore;
+        let newGuestScore = d.guestScore;
+        let newHostStreak = d.hostStreak;
+        let newGuestStreak = d.guestStreak;
+
+        if (outcomeHost === 'p1') {
+          newHostScore++;
+          newHostStreak++;
+          newGuestStreak = 0;
+        } else if (outcomeHost === 'p2') {
+          newGuestScore++;
+          newGuestStreak++;
+          newHostStreak = 0;
+        }
+
+        const myNewScore = iAmHost ? newHostScore : newGuestScore;
+        const oppNewScore = iAmHost ? newGuestScore : newHostScore;
+        const myNewStreak = iAmHost ? newHostStreak : newGuestStreak;
+        const oppNewStreak = iAmHost ? newGuestStreak : newHostStreak;
+
+        document.getElementById('scoreLeft').textContent = myNewScore;
+        document.getElementById('scoreRight').textContent = oppNewScore;
+        this.updateStreakBadge('p1Streak', myNewStreak);
+        this.updateStreakBadge('p2Streak', oppNewStreak);
+
+        const targetWins = this.targetWinsCount(d.bestOf);
+        const seriesOver = myNewScore >= targetWins || oppNewScore >= targetWins;
+
+        const myResult = evaluateRound(myMove, oppMove); // 'p1' = I won, 'p2' = Opp won, 'draw'
+        this.showRevealBanner(myResult, myMove, oppMove, seriesOver, myNewScore > oppNewScore);
+
+        // Append to match log
+        const hist = JSON.parse(d.historyJson || '[]');
+        hist.unshift({ r: d.round, h: d.hostMove, g: d.guestMove });
+        const trimmedHist = hist.slice(0, 8);
+        this.renderHistoryStrip(trimmedHist, iAmHost);
+
+        // Show Next Round / Rematch button
+        const postBar = document.getElementById('postRoundBar');
+        const nextBtn = document.getElementById('btnNextAction');
+        postBar.classList.remove('hidden');
+        nextBtn.textContent = seriesOver ? '🔄 Play Rematch!' : 'Next Round →';
+        nextBtn.dataset.seriesOver = seriesOver ? '1' : '0';
+        nextBtn.dataset.newHostScore = newHostScore;
+        nextBtn.dataset.newGuestScore = newGuestScore;
+        nextBtn.dataset.newHostStreak = newHostStreak;
+        nextBtn.dataset.newGuestStreak = newGuestStreak;
+        nextBtn.dataset.historyJson = JSON.stringify(trimmedHist);
+      },
+
+      /* =====================================================================
+         5. SOLO VS SMART AI & LOCAL 2-PLAYER PASS-AND-PLAY MODES
+         ===================================================================== */
+      startAiMode() {
+        this.syncProfileInputs();
+        SoundFX.play('click');
+        if (this.unsubscribeRoom) { this.unsubscribeRoom(); this.unsubscribeRoom = null; }
+
+        this.mode = 'ai';
+        this.aiHistory = [];
+        this.localState = {
+          bestOf: this.bestOf,
+          round: 1,
+          p1Name: this.playerName,
+          p1Avatar: this.playerAvatar,
+          p2Name: 'CyberBot AI',
+          p2Avatar: '🤖',
+          p1Score: 0,
+          p2Score: 0,
+          p1Streak: 0,
+          p2Streak: 0,
+          p1Move: '',
+          p2Move: '',
+          turn: 1,
+          history: []
+        };
+
+        this.setupLocalOrAiArena();
+      },
+
+      startLocalPassMode() {
+        this.syncProfileInputs();
+        SoundFX.play('click');
+        if (this.unsubscribeRoom) { this.unsubscribeRoom(); this.unsubscribeRoom = null; }
+
+        this.mode = 'local';
+        this.localState = {
+          bestOf: this.bestOf,
+          round: 1,
+          p1Name: this.playerName,
+          p1Avatar: this.playerAvatar,
+          p2Name: 'Player 2',
+          p2Avatar: '🥷',
+          p1Score: 0,
+          p2Score: 0,
+          p1Streak: 0,
+          p2Streak: 0,
+          p1Move: '',
+          p2Move: '',
+          turn: 1, // 1 = Player 1 picking, 2 = Pass device to Player 2
+          history: []
+        };
+
+        this.setupLocalOrAiArena();
+      },
+
+      setupLocalOrAiArena() {
+        this.isAnimatingReveal = false;
+        document.getElementById('screenMenu').classList.add('hidden');
+        document.getElementById('screenArena').classList.remove('hidden');
+        document.getElementById('roomShareBar').classList.add('hidden');
+        document.getElementById('waitingOverlay').classList.add('hidden');
+        document.getElementById('clashDisplay').classList.remove('hidden');
+        document.getElementById('tauntBar').classList.toggle('hidden', this.mode === 'local');
+
+        this.refreshLocalArenaUI();
+      },
+
+      refreshLocalArenaUI() {
+        const s = this.localState;
+        document.getElementById('arenaModeBadge').textContent = this.formatLabel(s.bestOf);
+        document.getElementById('roundCounterBadge').textContent = `Round ${s.round}`;
+        const targetWins = this.targetWinsCount(s.bestOf);
+        document.getElementById('targetWinsHint').textContent =
+          s.bestOf === 0 ? 'Endless Series' : `First to ${targetWins} wins`;
+
+        document.getElementById('p1Avatar').textContent = s.p1Avatar;
+        document.getElementById('p1Name').textContent = s.p1Name;
+        document.getElementById('p2Avatar').textContent = s.p2Avatar;
+        document.getElementById('p2Name').textContent = s.p2Name;
+
+        document.getElementById('scoreLeft').textContent = s.p1Score;
+        document.getElementById('scoreRight').textContent = s.p2Score;
+        this.updateStreakBadge('p1Streak', s.p1Streak);
+        this.updateStreakBadge('p2Streak', s.p2Streak);
+        this.renderHistoryStrip(s.history, true);
+
+        document.getElementById('postRoundBar').classList.add('hidden');
+        document.getElementById('handLeft').textContent = s.p1Move ? '🔒' : '✊';
+        document.getElementById('handLeftLabel').textContent = s.p1Move ? 'Locked In' : 'Ready';
+        document.getElementById('handRight').textContent = '✊';
+        document.getElementById('handRightLabel').textContent = 'Ready';
+
+        if (this.mode === 'local' && s.turn === 2) {
+          document.getElementById('p1StatusText').textContent = '🔒 Secretly Locked';
+          document.getElementById('p2StatusText').textContent = 'Your Turn!';
+          document.getElementById('clashBanner').textContent = `PASS TO ${s.p2Name.toUpperCase()}!`;
+          document.getElementById('clashBanner').className = 'font-black text-lg sm:text-2xl tracking-tight text-pink-300';
+          document.getElementById('clashSubtext').textContent = `${s.p1Name}'s choice is hidden — ${s.p2Name}, pick now!`;
+          document.getElementById('turnPromptBanner').textContent = `${s.p2Name}'s Turn — Choose Weapon (1, 2, 3)`;
+        } else {
+          document.getElementById('p1StatusText').textContent = 'Your Turn';
+          document.getElementById('p2StatusText').textContent = this.mode === 'ai' ? 'Analyzing...' : 'Waiting turn';
+          document.getElementById('clashBanner').textContent = 'MAKE YOUR MOVE!';
+          document.getElementById('clashBanner').className = 'font-black text-lg sm:text-2xl tracking-tight text-amber-300';
+          document.getElementById('clashSubtext').textContent =
+            this.mode === 'ai' ? 'Can you outsmart CyberBot AI?' : `${s.p1Name}, pick secretly first!`;
+          document.getElementById('turnPromptBanner').textContent = `${s.p1Name} — Choose Your Weapon (Keys: 1, 2, 3)`;
+        }
+
+        this.setPickerState(null, false);
+      },
+
+      computeSmartAiMove() {
+        const moves = ['rock', 'paper', 'scissors'];
+        // Pattern prediction: look at what the player usually plays after their previous move
+        if (this.aiHistory.length >= 3 && Math.random() < 0.68) {
+          const last = this.aiHistory[this.aiHistory.length - 1];
+          const counts = { rock: 0, paper: 0, scissors: 0 };
+          for (let i = 0; i < this.aiHistory.length - 1; i++) {
+            if (this.aiHistory[i] === last) {
+              counts[this.aiHistory[i + 1]]++;
+            }
+          }
+          // Otherwise fallback to frequency counter
+          const totalFreq = { rock: 0, paper: 0, scissors: 0 };
+          this.aiHistory.forEach(m => totalFreq[m]++);
+
+          let predicted = 'rock';
+          const maxTrans = Math.max(counts.rock, counts.paper, counts.scissors);
+          if (maxTrans > 0) {
+            predicted = Object.keys(counts).find(k => counts[k] === maxTrans);
+          } else {
+            predicted = Object.keys(totalFreq).reduce((a, b) => totalFreq[a] >= totalFreq[b] ? a : b);
+          }
+
+          // Pick move that beats predicted player move
+          const counterMap = { rock: 'paper', paper: 'scissors', scissors: 'rock' };
+          return counterMap[predicted];
+        }
+        return moves[Math.floor(Math.random() * 3)];
+      },
+
+      /* =====================================================================
+         6. UNIFIED MOVE SUBMISSION & 3-2-1 SHAKE REVEAL ANIMATION
+         ===================================================================== */
+      async submitMove(move) {
+        if (this.isAnimatingReveal) return;
+
+        if (this.mode === 'online') {
+          if (!this.roomData || !this.roomData.guestId) return;
+          const iAmHost = this.myRole === 'host';
+          const currentMyMove = iAmHost ? this.roomData.hostMove : this.roomData.guestMove;
+          if (currentMyMove) return; // Already locked in
+
+          SoundFX.play('lock');
+          this.setPickerState(move, true);
+
+          try {
+            const ref = this.getRoomDocRef(this.roomCode);
+            const payload = iAmHost ? { hostMove: move, updatedAt: Date.now() } : { guestMove: move, updatedAt: Date.now() };
+            await updateDoc(ref, payload);
+          } catch (err) {
+            console.error('Submit move error:', err);
+            this.toast('⚠️ Could not send move, try again!', 'border-rose-400 text-rose-200');
+            this.setPickerState(null, false);
+          }
+          return;
+        }
+
+        // SOLO AI MODE
+        if (this.mode === 'ai') {
+          const s = this.localState;
+          if (s.p1Move) return;
+          SoundFX.play('lock');
+          const aiMove = this.computeSmartAiMove();
+          this.aiHistory.push(move);
+          s.p1Move = move;
+          s.p2Move = aiMove;
+          this.setPickerState(move, true);
+
+          this.playClashRevealSequence(s.p1Move, s.p2Move, () => {
+            this.finishLocalOrAiReveal();
+          });
+          return;
+        }
+
+        // LOCAL 2-PLAYER PASS & PLAY MODE
+        if (this.mode === 'local') {
+          const s = this.localState;
+          SoundFX.play('lock');
+          if (s.turn === 1) {
+            s.p1Move = move;
+            s.turn = 2;
+            this.refreshLocalArenaUI();
+          } else if (s.turn === 2) {
+            s.p2Move = move;
+            this.setPickerState(null, true);
+            this.playClashRevealSequence(s.p1Move, s.p2Move, () => {
+              this.finishLocalOrAiReveal();
+            });
+          }
+        }
+      },
+
+      finishLocalOrAiReveal() {
+        const s = this.localState;
+        const res = evaluateRound(s.p1Move, s.p2Move);
+        if (res === 'p1') {
+          s.p1Score++;
+          s.p1Streak++;
+          s.p2Streak = 0;
+        } else if (res === 'p2') {
+          s.p2Score++;
+          s.p2Streak++;
+          s.p1Streak = 0;
+        }
+
+        document.getElementById('scoreLeft').textContent = s.p1Score;
+        document.getElementById('scoreRight').textContent = s.p2Score;
+        this.updateStreakBadge('p1Streak', s.p1Streak);
+        this.updateStreakBadge('p2Streak', s.p2Streak);
+
+        s.history.unshift({ r: s.round, h: s.p1Move, g: s.p2Move });
+        s.history = s.history.slice(0, 8);
+        this.renderHistoryStrip(s.history, true);
+
+        const targetWins = this.targetWinsCount(s.bestOf);
+        const seriesOver = s.p1Score >= targetWins || s.p2Score >= targetWins;
+        this.showRevealBanner(res, s.p1Move, s.p2Move, seriesOver, s.p1Score > s.p2Score);
+
+        // Optional AI personality reaction
+        if (this.mode === 'ai' && Math.random() < 0.45) {
+          const botLines = res === 'p2'
+            ? ['🤖 Calculated!', '🧠 Read your pattern!', '⚡ Too slow!']
+            : res === 'p1'
+              ? ['😮 Nice move!', '🍀 Lucky guess!', '🔥 Rematch me!']
+              : ['🤝 Great minds!', '⚡ Tie! Again!'];
+          this.showTauntBubble('right', botLines[Math.floor(Math.random() * botLines.length)]);
+        }
+
+        const postBar = document.getElementById('postRoundBar');
+        const nextBtn = document.getElementById('btnNextAction');
+        postBar.classList.remove('hidden');
+        nextBtn.textContent = seriesOver ? '🔄 Play Rematch!' : 'Next Round →';
+        nextBtn.dataset.seriesOver = seriesOver ? '1' : '0';
+      },
+
+      playClashRevealSequence(leftMove, rightMove, onComplete) {
+        this.isAnimatingReveal = true;
+        this.setPickerState(this.mode === 'local' ? null : leftMove, true);
+        document.getElementById('postRoundBar').classList.add('hidden');
+
+        const handL = document.getElementById('handLeft');
+        const handR = document.getElementById('handRight');
+        const lblL = document.getElementById('handLeftLabel');
+        const lblR = document.getElementById('handRightLabel');
+        const banner = document.getElementById('clashBanner');
+        const sub = document.getElementById('clashSubtext');
+
+        handL.textContent = '✊';
+        handR.textContent = '✊';
+        lblL.textContent = 'Clashing...';
+        lblR.textContent = 'Clashing...';
+        sub.textContent = 'Both players locked in!';
+
+        handL.classList.remove('shake-left');
+        handR.classList.remove('shake-right');
+        void handL.offsetWidth; // trigger reflow
+        handL.classList.add('shake-left');
+        handR.classList.add('shake-right');
+
+        const beats = ['ROCK...', 'PAPER...', 'SCISSORS...'];
+        beats.forEach((word, idx) => {
+          setTimeout(() => {
+            SoundFX.play('shake');
+            banner.textContent = word;
+            banner.className = 'font-black text-xl sm:text-2xl tracking-wider text-amber-300';
+          }, idx * 340);
+        });
+
+        setTimeout(() => {
+          handL.classList.remove('shake-left');
+          handR.classList.remove('shake-right');
+
+          handL.textContent = MOVE_META[leftMove].emoji;
+          handR.textContent = MOVE_META[rightMove].emoji;
+          lblL.textContent = MOVE_META[leftMove].label;
+          lblR.textContent = MOVE_META[rightMove].label;
+
+          this.isAnimatingReveal = false;
+          onComplete();
+        }, 1040);
+      },
+
+      showRevealBanner(resultForLeft, leftMove, rightMove, seriesOver, leftWonSeries) {
+        const banner = document.getElementById('clashBanner');
+        const sub = document.getElementById('clashSubtext');
+        const p1Name = document.getElementById('p1Name').textContent.replace(' (You)', '');
+        const p2Name = document.getElementById('p2Name').textContent;
+
+        if (seriesOver) {
+          if (leftWonSeries) {
+            SoundFX.play('win');
+            Confetti.fire();
+            banner.textContent = this.mode === 'local' ? `🏆 ${p1Name.toUpperCase()} WINS THE MATCH!` : '🏆 VICTORY! YOU WIN THE MATCH!';
+            banner.className = 'font-black text-xl sm:text-3xl tracking-tight text-emerald-400 animate-pop';
+          } else {
+            if (this.mode === 'local') {
+              SoundFX.play('win');
+              Confetti.fire();
+              banner.textContent = `🏆 ${p2Name.toUpperCase()} WINS THE MATCH!`;
+              banner.className = 'font-black text-xl sm:text-3xl tracking-tight text-pink-400 animate-pop';
+            } else {
+              SoundFX.play('lose');
+              banner.textContent = `💀 ${p2Name.toUpperCase()} WINS THE MATCH!`;
+              banner.className = 'font-black text-xl sm:text-2xl tracking-tight text-rose-400 animate-pop';
+            }
+          }
+          sub.textContent = `${MOVE_META[leftMove].label} vs ${MOVE_META[rightMove].label} • Click Rematch to run it back!`;
+          return;
+        }
+
+        if (resultForLeft === 'draw') {
+          SoundFX.play('draw');
+          banner.textContent = "⚡ IT'S A DRAW!";
+          banner.className = 'font-black text-xl sm:text-2xl tracking-tight text-slate-200 animate-pop';
+          sub.textContent = `Both picked ${MOVE_META[leftMove].label}!`;
+        } else if (resultForLeft === 'p1') {
+          SoundFX.play('win');
+          banner.textContent = this.mode === 'local' ? `🔥 ${p1Name.toUpperCase()} TAKES THE ROUND!` : '🔥 YOU WIN THE ROUND!';
+          banner.className = 'font-black text-xl sm:text-2xl tracking-tight text-emerald-400 animate-pop';
+          sub.textContent = `${MOVE_META[leftMove].label} beats ${MOVE_META[rightMove].label}!`;
+        } else {
+          SoundFX.play(this.mode === 'local' ? 'win' : 'lose');
+          banner.textContent = `💥 ${p2Name.toUpperCase()} TAKES THE ROUND!`;
+          banner.className = 'font-black text-xl sm:text-2xl tracking-tight text-rose-400 animate-pop';
+          sub.textContent = `${MOVE_META[rightMove].label} beats ${MOVE_META[leftMove].label}!`;
+        }
+      },
+
+      async handleNextAction() {
+        SoundFX.play('click');
+        const btn = document.getElementById('btnNextAction');
+        const isRematch = btn.dataset.seriesOver === '1';
+
+        if (this.mode === 'online') {
+          if (!this.roomData) return;
+          const ref = this.getRoomDocRef(this.roomCode);
+          try {
+            if (isRematch) {
+              await updateDoc(ref, {
+                round: 1,
+                hostMove: '',
+                guestMove: '',
+                hostScore: 0,
+                guestScore: 0,
+                hostStreak: 0,
+                guestStreak: 0,
+                historyJson: '[]',
+                updatedAt: Date.now()
+              });
+            } else {
+              // Advance round only if moves haven't already been cleared by the other player
+              if (this.roomData.hostMove && this.roomData.guestMove) {
+                await updateDoc(ref, {
+                  round: this.roomData.round + 1,
+                  hostMove: '',
+                  guestMove: '',
+                  hostScore: Number(btn.dataset.newHostScore || this.roomData.hostScore),
+                  guestScore: Number(btn.dataset.newGuestScore || this.roomData.guestScore),
+                  hostStreak: Number(btn.dataset.newHostStreak || 0),
+                  guestStreak: Number(btn.dataset.newGuestStreak || 0),
+                  historyJson: btn.dataset.historyJson || this.roomData.historyJson,
+                  updatedAt: Date.now()
+                });
+              }
+            }
+          } catch (err) {
+            console.error('Next round update error:', err);
+          }
+          return;
+        }
+
+        // Local or AI next round / rematch
+        const s = this.localState;
+        if (isRematch) {
+          s.round = 1;
+          s.p1Score = 0;
+          s.p2Score = 0;
+          s.p1Streak = 0;
+          s.p2Streak = 0;
+          s.history = [];
+        } else {
+          s.round++;
+        }
+        s.p1Move = '';
+        s.p2Move = '';
+        s.turn = 1;
+        this.refreshLocalArenaUI();
+      },
+
+      /* =====================================================================
+         7. TAUNTS, SHARE LINKS & UI HELPERS
+         ===================================================================== */
+      async sendTaunt(text) {
+        SoundFX.play('taunt');
+        if (this.mode === 'online' && this.roomCode && this.firebaseReady) {
+          try {
+            await updateDoc(this.getRoomDocRef(this.roomCode), {
+              tauntSender: this.myRole,
+              tauntText: text,
+              tauntTs: Date.now()
+            });
+          } catch (e) {}
+        } else {
+          this.showTauntBubble('left', text);
+        }
+      },
+
+      showTauntBubble(side, text) {
+        SoundFX.play('taunt');
+        const el = document.getElementById(side === 'left' ? 'tauntLeft' : 'tauntRight');
+        el.textContent = text;
+        el.classList.remove('hidden', 'taunt-bubble');
+        void el.offsetWidth;
+        el.classList.add('taunt-bubble');
+        setTimeout(() => el.classList.add('hidden'), 2450);
+      },
+
+      copyRoomCode() {
+        if (!this.roomCode) return;
+        SoundFX.play('click');
+        copyTextSafe(this.roomCode);
+        this.toast(`📋 Room Code "${this.roomCode}" copied!`);
+      },
+
+      copyInviteLink() {
+        if (!this.roomCode) return;
+        SoundFX.play('click');
+        const base = window.location.href.split('?')[0];
+        const shareUrl = `${base}?room=${this.roomCode}`;
+        copyTextSafe(shareUrl);
+        this.toast('🔗 Invite Link copied! Send it to your friend!');
+      },
+
+      setPickerState(selectedMove, disabled) {
+        ['rock', 'paper', 'scissors'].forEach((m) => {
+          const btn = document.getElementById('pick_' + m);
+          btn.disabled = disabled;
+          if (selectedMove === m) btn.classList.add('selected');
+          else btn.classList.remove('selected');
+        });
+      },
+
+      updateStreakBadge(id, streak) {
+        const el = document.getElementById(id);
+        if (streak >= 2) {
+          el.textContent = `🔥${streak}`;
+          el.classList.remove('hidden');
+        } else {
+          el.classList.add('hidden');
+        }
+      },
+
+      renderHistoryStrip(list, leftIsHost) {
+        const strip = document.getElementById('historyStrip');
+        if (!list || list.length === 0) {
+          strip.innerHTML = '<span class="text-slate-500 italic">No rounds played yet</span>';
+          return;
+        }
+        strip.innerHTML = list.map((item) => {
+          const myM = leftIsHost ? item.h : item.g;
+          const opM = leftIsHost ? item.g : item.h;
+          const res = evaluateRound(myM, opM);
+          const color = res === 'p1'
+            ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
+            : res === 'p2'
+              ? 'border-rose-500/40 bg-rose-500/10 text-rose-300'
+              : 'border-slate-700 bg-slate-900 text-slate-300';
+          return `<span class="px-2 py-0.5 rounded-lg border ${color} whitespace-nowrap text-[11px]">R${item.r}: ${MOVE_META[myM].emoji} vs ${MOVE_META[opM].emoji}</span>`;
+        }).join('');
+      },
+
+      leaveToMenu() {
+        SoundFX.play('click');
+        if (this.unsubscribeRoom) {
+          this.unsubscribeRoom();
+          this.unsubscribeRoom = null;
+        }
+        this.mode = null;
+        this.roomCode = null;
+        this.roomData = null;
+        this.isAnimatingReveal = false;
+        document.getElementById('screenArena').classList.add('hidden');
+        document.getElementById('screenMenu').classList.remove('hidden');
+      }
+    };
+
+    window.App = App;
+    window.addEventListener('DOMContentLoaded', () => App.init());
+  </script>
+</body>
+</html>
