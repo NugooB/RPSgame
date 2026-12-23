@@ -104,4 +104,342 @@
         <button class="btn-green" onclick="joinRoom()" style="margin-bottom:0;">Join Room</button>
       </div>
 
-      <div id="lobbyStatus" class
+      <div id="lobbyStatus" class="status hidden"></div>
+
+      <hr style="border-color:#334155; margin:18px 0;" />
+      <button class="btn-secondary" onclick="startSoloAI()">🤖 Play Solo vs. AI</button>
+    </div>
+
+    <!-- WAITING ROOM (HOST) -->
+    <div id="waitingView" class="hidden">
+      <div class="room-box">
+        <div style="color:var(--muted); font-size:0.85rem;">SEND THIS CODE OR LINK TO YOUR FRIEND</div>
+        <div id="displayRoomCode" class="room-code">-----</div>
+        <div class="row">
+          <button class="btn-secondary" onclick="copyCode()">📋 Copy Code</button>
+          <button class="btn-primary" onclick="copyLink()">🔗 Copy Invite Link</button>
+        </div>
+      </div>
+      <div class="status">⏳ Waiting for your friend to join...</div>
+      <button class="btn-secondary" onclick="backToLobby()">← Cancel</button>
+    </div>
+
+    <!-- GAME ARENA -->
+    <div id="gameView" class="hidden">
+      <div class="scoreboard">
+        <div>
+          <div id="p1Label" style="font-size:0.85rem; color:var(--accent);">You</div>
+          <div id="p1Score" class="score-num">0</div>
+        </div>
+        <div id="roundBadge" style="font-size:0.8rem; color:var(--muted);">Round 1</div>
+        <div>
+          <div id="p2Label" style="font-size:0.85rem; color:var(--accent2);">Opponent</div>
+          <div id="p2Score" class="score-num">0</div>
+        </div>
+      </div>
+
+      <div id="resultBanner" class="result-banner">Pick your move!</div>
+
+      <div class="arena">
+        <div>
+          <div id="myHand" class="hand">✊</div>
+          <div id="myHandStatus" style="font-size:0.75rem; color:var(--muted);">Waiting</div>
+        </div>
+        <div style="font-weight:900; color:var(--muted);">VS</div>
+        <div>
+          <div id="oppHand" class="hand">✊</div>
+          <div id="oppHandStatus" style="font-size:0.75rem; color:var(--muted);">Waiting</div>
+        </div>
+      </div>
+
+      <div class="choices">
+        <button class="choice-btn" id="btn-rock" onclick="pickMove('rock')">✊<span>Rock</span></button>
+        <button class="choice-btn" id="btn-paper" onclick="pickMove('paper')">✋<span>Paper</span></button>
+        <button class="choice-btn" id="btn-scissors" onclick="pickMove('scissors')">✌️<span>Scissors</span></button>
+      </div>
+
+      <div id="tauntBar" class="taunts">
+        <button onclick="sendTaunt('😎')">😎</button>
+        <button onclick="sendTaunt('😂')">😂</button>
+        <button onclick="sendTaunt('🔥')">🔥</button>
+        <button onclick="sendTaunt('👀')">👀</button>
+        <button onclick="sendTaunt('😱')">😱</button>
+      </div>
+
+      <button id="rematchBtn" class="btn-primary hidden" style="margin-top:14px;" onclick="requestRematch()">🔄 Play Again</button>
+      <button class="btn-secondary" style="margin-top:10px;" onclick="backToLobby()">← Leave Match</button>
+    </div>
+  </div>
+
+  <script>
+    const PREFIX = 'rpsclash-nugo-';
+    const EMOJI = { rock: '✊', paper: '✋', scissors: '✌️' };
+    const BEATS = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
+
+    let mode = 'online'; // 'online' | 'ai'
+    let peer = null;
+    let conn = null;
+    let isHost = false;
+    let roomCode = '';
+    let myName = 'Player 1';
+    let oppName = 'Opponent';
+    let targetWins = 2;
+    let p1Score = 0, p2Score = 0, round = 1;
+    let myMove = null, oppMove = null, matchOver = false;
+
+    const $ = id => document.getElementById(id);
+
+    // Auto-fill room code from ?room=XXXXX invite link
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('room')) {
+      $('joinCodeInput').value = urlParams.get('room').toUpperCase().slice(0, 5);
+    }
+
+    function showStatus(msg, isError = false) {
+      const el = $('lobbyStatus');
+      el.textContent = msg;
+      el.style.color = isError ? 'var(--red)' : 'var(--yellow)';
+      el.classList.remove('hidden');
+    }
+
+    function showView(viewId) {
+      ['lobbyView', 'waitingView', 'gameView'].forEach(id => $(id).classList.add('hidden'));
+      $(viewId).classList.remove('hidden');
+    }
+
+    function randomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      return Array.from({ length: 5 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+    }
+
+    function getTargetWins() {
+      const bo = parseInt($('bestOf').value, 10);
+      return bo === 999 ? 999 : Math.ceil(bo / 2);
+    }
+
+    function resetMatchState() {
+      p1Score = 0; p2Score = 0; round = 1;
+      myMove = null; oppMove = null; matchOver = false;
+      $('p1Score').textContent = '0';
+      $('p2Score').textContent = '0';
+      $('roundBadge').textContent = 'Round 1';
+      $('resultBanner').textContent = 'Pick your move!';
+      $('resultBanner').style.color = 'var(--text)';
+      $('myHand').textContent = '✊';
+      $('oppHand').textContent = '✊';
+      $('myHandStatus').textContent = 'Waiting';
+      $('oppHandStatus').textContent = 'Waiting';
+      $('rematchBtn').classList.add('hidden');
+      enableChoices(true);
+    }
+
+    function enableChoices(enabled) {
+      ['rock', 'paper', 'scissors'].forEach(m => {
+        const b = $('btn-' + m);
+        b.disabled = !enabled;
+        if (enabled) b.classList.remove('selected');
+      });
+    }
+
+    // ---- ONLINE (PEERJS WEBRTC) ----
+    function createRoom() {
+      mode = 'online';
+      isHost = true;
+      myName = $('playerName').value.trim() || 'Host';
+      targetWins = getTargetWins();
+      roomCode = randomCode();
+
+      showStatus('Connecting to peer network...');
+      if (peer) peer.destroy();
+      peer = new Peer(PREFIX + roomCode);
+
+      peer.on('open', () => {
+        $('displayRoomCode').textContent = roomCode;
+        showView('waitingView');
+      });
+
+      peer.on('connection', c => {
+        if (conn) { c.close(); return; }
+        conn = c;
+        setupConnection();
+      });
+
+      peer.on('error', err => {
+        showStatus('Connection error: ' + err.type, true);
+        showView('lobbyView');
+      });
+    }
+
+    function joinRoom() {
+      const code = $('joinCodeInput').value.trim().toUpperCase();
+      if (code.length < 4) { showStatus('Please enter the 5-letter room code.', true); return; }
+      mode = 'online';
+      isHost = false;
+      roomCode = code;
+      myName = $('playerName').value.trim() || 'Friend';
+
+      showStatus('Joining room ' + roomCode + '...');
+      if (peer) peer.destroy();
+      peer = new Peer();
+
+      peer.on('open', () => {
+        conn = peer.connect(PREFIX + roomCode, { reliable: true });
+        setupConnection();
+      });
+
+      peer.on('error', err => {
+        showStatus('Could not find room ' + roomCode + '. Check the code!', true);
+      });
+    }
+
+    function setupConnection() {
+      conn.on('open', () => {
+        conn.send({ type: 'hello', name: myName, targetWins: isHost ? targetWins : null });
+      });
+
+      conn.on('data', data => {
+        if (data.type === 'hello') {
+          oppName = data.name || 'Opponent';
+          if (data.targetWins) targetWins = data.targetWins;
+          $('p1Label').textContent = myName;
+          $('p2Label').textContent = oppName;
+          $('tauntBar').classList.remove('hidden');
+          resetMatchState();
+          showView('gameView');
+        } else if (data.type === 'ready') {
+          $('oppHandStatus').textContent = 'Locked in! 🔒';
+        } else if (data.type === 'move') {
+          oppMove = data.move;
+          checkRoundReveal();
+        } else if (data.type === 'taunt') {
+          $('resultBanner').textContent = oppName + ': ' + data.emoji;
+        } else if (data.type === 'rematch') {
+          resetMatchState();
+        }
+      });
+
+      conn.on('close', () => {
+        $('resultBanner').textContent = 'Opponent disconnected.';
+        $('resultBanner').style.color = 'var(--red)';
+        enableChoices(false);
+      });
+    }
+
+    function copyCode() {
+      navigator.clipboard.writeText(roomCode);
+      alert('Room code copied: ' + roomCode);
+    }
+
+    function copyLink() {
+      const link = window.location.origin + window.location.pathname + '?room=' + roomCode;
+      navigator.clipboard.writeText(link);
+      alert('Invite link copied! Send it to your friend:\n' + link);
+    }
+
+    // ---- SOLO AI ----
+    function startSoloAI() {
+      mode = 'ai';
+      myName = $('playerName').value.trim() || 'You';
+      oppName = 'CyberBot AI';
+      targetWins = getTargetWins();
+      $('p1Label').textContent = myName;
+      $('p2Label').textContent = oppName;
+      $('tauntBar').classList.add('hidden');
+      resetMatchState();
+      showView('gameView');
+    }
+
+    // ---- GAMEPLAY ----
+    function pickMove(move) {
+      if (matchOver || myMove) return;
+      myMove = move;
+      enableChoices(false);
+      $('btn-' + move).classList.add('selected');
+      $('myHandStatus').textContent = 'Locked in! 🔒';
+      $('resultBanner').textContent = 'Waiting for ' + oppName + '...';
+
+      if (mode === 'ai') {
+        const moves = ['rock', 'paper', 'scissors'];
+        oppMove = moves[Math.floor(Math.random() * 3)];
+        $('oppHandStatus').textContent = 'Locked in! 🔒';
+        checkRoundReveal();
+      } else if (conn && conn.open) {
+        conn.send({ type: 'ready' });
+        conn.send({ type: 'move', move });
+        checkRoundReveal();
+      }
+    }
+
+    function checkRoundReveal() {
+      if (!myMove || !oppMove) return;
+      $('myHand').classList.add('shake');
+      $('oppHand').classList.add('shake');
+      $('myHand').textContent = '✊';
+      $('oppHand').textContent = '✊';
+      $('resultBanner').textContent = 'ROCK... PAPER... SCISSORS!';
+
+      setTimeout(() => {
+        $('myHand').classList.remove('shake');
+        $('oppHand').classList.remove('shake');
+        $('myHand').textContent = EMOJI[myMove];
+        $('oppHand').textContent = EMOJI[oppMove];
+        $('myHandStatus').textContent = myMove.toUpperCase();
+        $('oppHandStatus').textContent = oppMove.toUpperCase();
+
+        if (myMove === oppMove) {
+          $('resultBanner').textContent = "It's a Draw! Go again!";
+          $('resultBanner').style.color = 'var(--yellow)';
+        } else if (BEATS[myMove] === oppMove) {
+          p1Score++;
+          $('p1Score').textContent = p1Score;
+          $('resultBanner').textContent = '🎉 You won Round ' + round + '!';
+          $('resultBanner').style.color = 'var(--green)';
+        } else {
+          p2Score++;
+          $('p2Score').textContent = p2Score;
+          $('resultBanner').textContent = oppName + ' won Round ' + round + '!';
+          $('resultBanner').style.color = 'var(--red)';
+        }
+
+        if (p1Score >= targetWins || p2Score >= targetWins) {
+          matchOver = true;
+          const youWon = p1Score >= targetWins;
+          $('resultBanner').textContent = youWon ? '🏆 YOU WON THE MATCH!' : '💀 ' + oppName + ' won the match!';
+          $('rematchBtn').classList.remove('hidden');
+        } else {
+          setTimeout(() => {
+            round++;
+            myMove = null;
+            oppMove = null;
+            $('roundBadge').textContent = 'Round ' + round;
+            $('myHandStatus').textContent = 'Waiting';
+            $('oppHandStatus').textContent = 'Waiting';
+            enableChoices(true);
+          }, 1400);
+        }
+      }, 900);
+    }
+
+    function sendTaunt(emoji) {
+      if (conn && conn.open) {
+        conn.send({ type: 'taunt', emoji });
+        $('resultBanner').textContent = 'You: ' + emoji;
+      }
+    }
+
+    function requestRematch() {
+      resetMatchState();
+      if (mode === 'online' && conn && conn.open) {
+        conn.send({ type: 'rematch' });
+      }
+    }
+
+    function backToLobby() {
+      if (conn) { conn.close(); conn = null; }
+      if (peer) { peer.destroy(); peer = null; }
+      $('lobbyStatus').classList.add('hidden');
+      showView('lobbyView');
+    }
+  </script>
+</body>
+</html>
